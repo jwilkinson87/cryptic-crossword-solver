@@ -37,7 +37,7 @@ Prefer Docker? See [Running with Docker](#running-with-docker).
 | `/` | Browse and search the clue corpus. Filter by wordplay device or source. |
 | `/clue/[id]` | A single clue with the answer, the setter's explanation, the pieces of wordplay, and a lesson on the device used. |
 | `/learn` | Quiz mode: guess the wordplay device before revealing the answer. |
-| `/practice` | Practice mode: type the answer yourself, then check it. |
+| `/practice` | Practice mode: type the answer yourself, then check it. A **Hint** button gives help in four steps — it points at the indicator word if the setter wrote one in the clue, then names the device, then highlights the wordplay, then the definition. |
 | `/reference` | Reference cards for every wordplay device, with examples. |
 | `/solve` | Clue analyser: type a clue and its length and it pulls it apart — answers sharing a definition, anagrams, hidden strings, and candidate fodder for each part of the answer. |
 

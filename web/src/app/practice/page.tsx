@@ -14,6 +14,9 @@ export default async function PracticePage({
   const clue = randomClue({
     hasAnnotation: true,
     hasDevice: true,
+    // Single-device clues only: the hint names one device, so it must be
+    // unambiguous.
+    singleDevice: true,
     ...(Number.isFinite(seed) ? { seed } : {}),
   });
 
