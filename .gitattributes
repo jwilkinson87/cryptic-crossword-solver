@@ -1,0 +1,4 @@
+data/clues.db filter=lfs diff=lfs merge=lfs -text
+data/synonyms.json filter=lfs diff=lfs merge=lfs -text
+data/wordlist.json filter=lfs diff=lfs merge=lfs -text
+data/indicators.json filter=lfs diff=lfs merge=lfs -text

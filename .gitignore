@@ -13,13 +13,12 @@ out/
 
 # Scraped data (regenerate with `python -m pipeline.scrape`)
 data/raw/
-data/*.db
 data/*.db-shm
 data/*.db-wal
 data/*.db.lock
-data/wordlist.json
-data/synonyms.json
-data/indicators.json
+
+# The database and the generated JSON indexes ARE committed, via Git LFS.
+# See .gitattributes.
 
 # Local
 .env
