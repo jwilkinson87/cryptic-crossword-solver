@@ -22,6 +22,7 @@ COPY web/ ./
 # request time. A placeholder keeps the tracer happy.
 RUN mkdir -p /app/data && touch /app/data/clues.db \
  && printf '{}' > /app/data/wordlist.json \
+ && printf '{}' > /app/data/synonyms.json \
  && npm run build \
  && rm -rf /app/data
 

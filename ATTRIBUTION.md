@@ -41,6 +41,16 @@ All puzzle content, including the setters' explanations, remains the property
 of its respective authors and publications. This project redistributes it
 under the ODbl as permitted by the upstream dataset's licence.
 
+## The crossword-answer thesaurus
+
+`data/synonyms.json` — the thesaurus behind the "Answers sharing a definition"
+section on the `/solve` page — is derived from the
+**[jeggers/crosswords](https://huggingface.co/datasets/jeggers/crosswords)**
+dataset, a redistribution of the same upstream corpus described above, published
+as a CSV that retains the definition column. It is licensed under the
+**Open Database License (ODbL) v1.0**, the same terms as the rest of the clue
+data, and is attributed here for the same reasons.
+
 ## The parser code
 
 The HTML table-parsing logic in `pipeline/htmlparse.py` was adapted from the

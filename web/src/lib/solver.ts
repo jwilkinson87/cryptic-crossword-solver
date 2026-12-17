@@ -37,15 +37,6 @@ export type AnagramHit = {
   corpusUses: number;
 };
 
-export type FodderHit = {
-  /** The clue word (or words) being used as fodder. */
-  source: string;
-  /** Length of the fodder in letters. */
-  length: number;
-  /** Dictionary words of the same length, best first. */
-  candidates: WordEntry[];
-};
-
 export type HiddenHit = {
   /** The letters found, as they appear in the clue. */
   text: string;
@@ -63,6 +54,19 @@ export type GroupSuggestion = {
   anagramOfClue: boolean;
 };
 
+export type SynonymHit = {
+  /** The definition the answers share. */
+  definition: string;
+  /** The answers, upper case, `_` between words. */
+  answers: string[];
+  /** How many of the answers match one of the enumeration groups. */
+  matching: number;
+  /** The enumeration groups the answers fit, e.g. ["5,5"]. */
+  fits: string[];
+  /** A couple of real clues that used this definition. */
+  examples: { clue: string; answer: string }[];
+};
+
 export type Analysis = {
   clue: string;
   enumeration: string;
@@ -70,11 +74,12 @@ export type Analysis = {
   /** Every clue word, with its length. */
   clueWords: { word: string; length: number }[];
   anagrams: AnagramHit[];
-  fodder: FodderHit[];
   groupSuggestions: GroupSuggestion[];
   hidden: HiddenHit[];
   /** Words in the clue that are also complete answers of a usable length. */
   wholeAnswers: { word: string; length: number }[];
+  /** Answer groups that share a definition with the clue's wording. */
+  synonyms: SynonymHit[];
 };
 
 /** Parse an enumeration such as "3-4,7" or "5,5" into groups. */
@@ -191,9 +196,141 @@ export type SolverInput = {
   corpusCounts?: Map<string, number>;
   /** Optional map of answer -> number of times it appears in the corpus. */
   anagramIndex?: Map<string, string[]>;
+  /**
+   * Optional crossword-answer thesaurus: word inside a definition -> the
+   * definitions containing it, and definition -> the answers sharing it.
+   */
+  synonymIndex?: {
+    byWord: Record<string, string[]>;
+    definitions: Record<string, string[]>;
+    examples?: Record<string, [string, string][]>;
+  } | null;
 };
 
 const MAX_SUGGESTIONS = 25;
+const MAX_SYNONYM_GROUPS = 12;
+const MAX_SYNONYM_ANSWERS = 60;
+
+/** Words that never make a useful definition key on their own. */
+const SYNONYM_STOPWORDS = new Set([
+  "a", "an", "the", "of", "in", "on", "at", "to", "for", "and", "or",
+  "by", "with", "from", "as", "is", "it", "its", "some", "any", "one",
+  "two", "he", "she", "they", "we", "you", "his", "her", "their", "who",
+  "what", "which", "that", "this", "these", "those", "be", "been", "being",
+  "very", "more", "most", "such", "not", "no", "so", "than", "then", "there",
+]);
+
+/**
+ * Look for answer groups whose definition matches the clue's wording.
+ *
+ * The clue's definition is usually a phrase lifted straight from the
+ * crossword, so we look up each significant word of the clue and collect
+ * the definitions that contain it. Definitions that match more of the
+ * clue's words are the likeliest, and we prefer the groups that fit the
+ * enumeration we were given.
+ */
+export function findSynonyms(
+  body: string,
+  groups: Group[],
+  index: SolverInput["synonymIndex"]
+): SynonymHit[] {
+  if (!index || !index.byWord) return [];
+
+  const clueWords = body
+    .split(/[^A-Za-z]+/)
+    .filter(Boolean)
+    .map((w) => w.toLowerCase());
+
+  // How many times each index word appears in the clue.
+  const hits = new Map<string, number>();
+  for (const word of clueWords) {
+    if (word.length < 3 || SYNONYM_STOPWORDS.has(word)) continue;
+    const defs = index.byWord[word];
+    if (!defs || !defs.length) continue;
+    for (const def of defs) {
+      hits.set(def, (hits.get(def) ?? 0) + 1);
+    }
+  }
+  if (!hits.size) return [];
+
+  // Rank: definitions that match more of the clue's words come first.
+  const ranked = [...hits.entries()].sort(
+    (a, b) => b[1] - a[1] || a[0].length - b[0].length
+  );
+
+  // The enumeration groups, as sets of letter counts.
+  const results: SynonymHit[] = [];
+  for (const [definition] of ranked) {
+    const answers = index.definitions[definition];
+    if (!answers || answers.length < 2) continue;
+
+    // Which of the enumeration groups do these answers fit?
+    const fits: string[] = [];
+    let matching = 0;
+    for (const group of groups) {
+      const count = answers.filter((a) =>
+        group.lengths.includes(a.replace(/_/g, "").length)
+      ).length;
+      if (count > 0) {
+        fits.push(group.label);
+        matching += count;
+      }
+    }
+
+    // Sort the answers so the ones that fit the enumeration come first,
+    // then the ones that are most common in the corpus.
+    const fittingLengths = new Set<number>();
+    for (const group of groups) {
+      if (fits.includes(group.label)) {
+        for (const length of group.lengths) fittingLengths.add(length);
+      }
+    }
+    const ordered = [...answers].sort((a, b) => {
+      const la = a.replace(/_/g, "").length;
+      const lb = b.replace(/_/g, "").length;
+      const af = fittingLengths.has(la);
+      const bf = fittingLengths.has(lb);
+      if (af !== bf) return af ? -1 : 1;
+      const ca = corpusFrequency(a);
+      const cb = corpusFrequency(b);
+      if (cb !== ca) return cb - ca;
+      return a.length - b.length;
+    });
+
+    const examples = (index.examples?.[definition] ?? []).map(([clue, answer]) => ({
+      clue,
+      answer,
+    }));
+
+    results.push({
+      definition,
+      answers: ordered.slice(0, MAX_SYNONYM_ANSWERS),
+      matching,
+      fits,
+      examples,
+    });
+    if (results.length >= MAX_SYNONYM_GROUPS) break;
+  }
+
+  // Best first: most answers that fit, then most answers overall.
+  results.sort((a, b) => b.matching - a.matching || b.answers.length - a.answers.length);
+  return results;
+}
+
+/** A module-level cache so the corpus frequency lookup stays cheap. */
+let corpusFrequencyMap: Map<string, number> | null = null;
+export function setCorpusFrequencies(counts: Map<string, number>): void {
+  corpusFrequencyMap = counts;
+}
+function corpusFrequency(answer: string): number {
+  if (!corpusFrequencyMap) return 0;
+  // Multi-word answers are stored with an underscore; look them up both ways.
+  return (
+    corpusFrequencyMap.get(answer) ??
+    corpusFrequencyMap.get(answer.replace(/_/g, " ")) ??
+    0
+  );
+}
 
 /** Run the analysis. */
 export function analyse(input: SolverInput): Analysis {
@@ -264,23 +401,6 @@ export function analyse(input: SolverInput): Analysis {
   anagrams.sort(
     (a, b) => b.corpusUses - a.corpusUses || b.letters.length - a.letters.length
   );
-
-  // --- Fodder ----------------------------------------------------------
-  // For each clue word, offer dictionary words of the same length.
-  const fodder: FodderHit[] = [];
-  for (const w of words) {
-    if (w.length < 2) continue;
-    const sameLength = byLength[String(w.length)] ?? [];
-    const candidates: WordEntry[] = sameLength
-      .slice(0, MAX_SUGGESTIONS * 2)
-      .map((word) => ({ word, score: corpusCounts.get(word) ?? 0 }));
-    candidates.sort((a, b) => b.score - a.score);
-    fodder.push({
-      source: w.word,
-      length: w.length,
-      candidates: candidates.slice(0, MAX_SUGGESTIONS),
-    });
-  }
 
   // --- Group suggestions ----------------------------------------------
   const groupSuggestions: GroupSuggestion[] = groups.map((group) => {
@@ -354,7 +474,6 @@ export function analyse(input: SolverInput): Analysis {
     groups,
     clueWords: words,
     anagrams,
-    fodder,
     groupSuggestions,
     hidden: hiddenRanked.slice(0, 20),
     // Only count a clue word as a "whole answer" if it really is one in the
@@ -362,5 +481,6 @@ export function analyse(input: SolverInput): Analysis {
     wholeAnswers: words
       .filter((w) => w.length >= 3 && (corpusCounts.get(w.word) ?? 0) > 0)
       .map((w) => ({ word: w.word, length: w.length })),
+    synonyms: findSynonyms(body, groups, input.synonymIndex ?? null),
   };
 }

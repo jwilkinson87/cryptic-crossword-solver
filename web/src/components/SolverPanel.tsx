@@ -5,6 +5,7 @@ import {
   analyse,
   buildAnagramIndex,
   parseEnumeration,
+  setCorpusFrequencies,
   type Analysis,
 } from "@/lib/solver";
 
@@ -12,6 +13,14 @@ interface Props {
   byLength: Record<string, string[]>;
   corpusCounts: Record<string, number>;
   wordCount: number;
+  /** Crossword-answer thesaurus: word -> definitions, definition -> answers. */
+  synonymIndex: {
+    byWord: Record<string, string[]>;
+    definitions: Record<string, string[]>;
+    examples?: Record<string, [string, string][]>;
+  } | null;
+  /** How many distinct definitions the thesaurus knows about. */
+  synonymCount: number;
 }
 
 const EXAMPLES = [
@@ -20,13 +29,20 @@ const EXAMPLES = [
   { clue: "Grasp in storm, oddly (6)", enum: "6" },
 ];
 
-export function SolverPanel({ byLength, corpusCounts, wordCount }: Props) {
+export function SolverPanel({
+  byLength,
+  corpusCounts,
+  wordCount,
+  synonymIndex,
+  synonymCount,
+}: Props) {
   const [clue, setClue] = useState("");
   const [enumeration, setEnumeration] = useState("");
 
   const counts = useMemo(() => {
     const m = new Map<string, number>();
     for (const [k, v] of Object.entries(corpusCounts)) m.set(k, v);
+    setCorpusFrequencies(m);
     return m;
   }, [corpusCounts]);
 
@@ -48,8 +64,9 @@ export function SolverPanel({ byLength, corpusCounts, wordCount }: Props) {
       byLength,
       corpusCounts: counts,
       anagramIndex,
+      synonymIndex,
     });
-  }, [clue, enumeration, byLength, counts, anagramIndex]);
+  }, [clue, enumeration, byLength, counts, anagramIndex, synonymIndex]);
 
   return (
     <div className="space-y-6">
@@ -132,7 +149,13 @@ export function SolverPanel({ byLength, corpusCounts, wordCount }: Props) {
         </div>
       )}
 
-      {analysis && <Results analysis={analysis} wordCount={wordCount} />}
+      {analysis && (
+        <Results
+          analysis={analysis}
+          wordCount={wordCount}
+          synonymCount={synonymCount}
+        />
+      )}
     </div>
   );
 }
@@ -140,26 +163,28 @@ export function SolverPanel({ byLength, corpusCounts, wordCount }: Props) {
 function Results({
   analysis,
   wordCount,
+  synonymCount,
 }: {
   analysis: Analysis;
   wordCount: number;
+  synonymCount: number;
 }) {
   const {
     groups,
     clueWords,
     anagrams,
-    fodder,
     hidden,
     groupSuggestions,
     wholeAnswers,
+    synonyms,
   } = analysis;
 
   const nothing =
     anagrams.length === 0 &&
-    fodder.length === 0 &&
     hidden.length === 0 &&
     groupSuggestions.length === 0 &&
-    wholeAnswers.length === 0;
+    wholeAnswers.length === 0 &&
+    synonyms.length === 0;
 
   return (
     <div className="space-y-5">
@@ -178,6 +203,57 @@ function Results({
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {synonyms.length > 0 && (
+        <section className="space-y-3">
+          <SectionHeading
+            title="Answers sharing a definition"
+            hint="Published crossword answers whose own definition matches the wording of your clue. This is usually where the definition sits."
+          />
+          {synonyms.map((s) => (
+            <div key={s.definition} className="card p-5">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <h3 className="font-serif text-lg font-semibold">
+                  {s.definition}
+                </h3>
+                {s.fits.length > 0 && (
+                  <span className="chip dev-chip dev-hidden">
+                    fits {s.fits.join(", ")}
+                  </span>
+                )}
+                <span className="text-xs text-ink-500">
+                  {s.answers.length} answer{s.answers.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <ul className="mt-3 flex flex-wrap gap-1.5">
+                {s.answers.map((a) => (
+                  <li key={a}>
+                    <span className="chip font-mono">{a}</span>
+                  </li>
+                ))}
+              </ul>
+              {s.examples.length > 0 && (
+                <div className="mt-3 border-t border-ink-100 pt-2 dark:border-ink-800">
+                  <p className="text-xs font-medium tracking-wide text-ink-500 uppercase">
+                    Seen in the wild
+                  </p>
+                  <ul className="mt-1.5 space-y-1">
+                    {s.examples.map((ex) => (
+                      <li key={ex.clue} className="text-sm">
+                        <span className="font-serif">{ex.clue}</span>
+                        <span className="text-ink-500"> — </span>
+                        <span className="font-mono font-semibold">
+                          {ex.answer}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          ))}
         </section>
       )}
 
@@ -277,32 +353,6 @@ function Results({
         </section>
       )}
 
-      {fodder.length > 0 && (
-        <section className="card p-5">
-          <SectionHeading
-            title="Words of the same length as each clue word"
-            hint="Fodder candidates for a charade, or anagram material."
-          />
-          <div className="mt-3 space-y-4">
-            {fodder.map((f) => (
-              <div key={f.source}>
-                <p className="text-sm">
-                  <span className="font-mono font-semibold">{f.source}</span>
-                  <span className="text-ink-500"> — {f.length} letters</span>
-                </p>
-                <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                  {f.candidates.map((c) => (
-                    <li key={c.word}>
-                      <span className="chip font-mono">{c.word}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       {clueWords.length > 0 && (
         <section className="card p-5">
           <SectionHeading
@@ -331,8 +381,14 @@ function Results({
 
       <p className="text-xs text-ink-400">
         Suggestions come from a {wordCount.toLocaleString()}-word list built
-        from crossword answers and a standard dictionary. They are starting
-        points for your own reading, not answers.
+        from crossword answers and a standard dictionary
+        {synonymCount > 0 && (
+          <>
+            , and a thesaurus of{" "}
+            {synonymCount.toLocaleString()} crossword definitions
+          </>
+        )}
+        . They are starting points for your own reading, not answers.
       </p>
     </div>
   );

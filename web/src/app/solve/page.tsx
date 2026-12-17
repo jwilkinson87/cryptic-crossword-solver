@@ -1,4 +1,5 @@
 import { getWordList } from "@/lib/wordlist";
+import { getSynonymIndex } from "@/lib/synonyms";
 import { answerWordCounts } from "@/lib/db";
 import { SolverPanel } from "@/components/SolverPanel";
 
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function SolvePage() {
   const wordList = getWordList();
   const corpusCounts = answerWordCounts();
+  const synonyms = getSynonymIndex();
 
   return (
     <div className="space-y-6">
@@ -17,7 +19,8 @@ export default async function SolvePage() {
         <p className="max-w-2xl text-ink-600 dark:text-ink-300">
           Type a clue and its length, and this will pull it apart: anagrams
           hiding in the wording, words that could supply each part of the
-          answer, and strings that might be hiding inside the clue.
+          answer, strings that might be hiding inside the clue, and published
+          answers whose own definition matches what you have typed.
         </p>
       </section>
 
@@ -25,6 +28,16 @@ export default async function SolvePage() {
         byLength={wordList?.by_length ?? {}}
         corpusCounts={Object.fromEntries(corpusCounts)}
         wordCount={wordList?.counts.total ?? 0}
+        synonymIndex={
+          synonyms
+            ? {
+                byWord: synonyms.byWord,
+                definitions: synonyms.definitions,
+                examples: synonyms.examples,
+              }
+            : null
+        }
+        synonymCount={synonyms?.counts.definitions ?? 0}
       />
     </div>
   );

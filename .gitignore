@@ -18,6 +18,7 @@ data/*.db-shm
 data/*.db-wal
 data/*.db.lock
 data/wordlist.json
+data/synonyms.json
 
 # Local
 .env
