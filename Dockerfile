@@ -21,6 +21,7 @@ COPY web/ ./
 # The build must not try to open the database; the app only reads it at
 # request time. A placeholder keeps the tracer happy.
 RUN mkdir -p /app/data && touch /app/data/clues.db \
+ && printf '{}' > /app/data/wordlist.json \
  && npm run build \
  && rm -rf /app/data
 

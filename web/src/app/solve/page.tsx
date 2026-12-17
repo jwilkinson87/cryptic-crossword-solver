@@ -1,0 +1,31 @@
+import { getWordList } from "@/lib/wordlist";
+import { answerWordCounts } from "@/lib/db";
+import { SolverPanel } from "@/components/SolverPanel";
+
+export const dynamic = "force-dynamic";
+
+export default async function SolvePage() {
+  const wordList = getWordList();
+  const corpusCounts = answerWordCounts();
+
+  return (
+    <div className="space-y-6">
+      <section className="space-y-2">
+        <h1 className="font-serif text-3xl font-semibold tracking-tight">
+          Analyse a clue
+        </h1>
+        <p className="max-w-2xl text-ink-600 dark:text-ink-300">
+          Type a clue and its length, and this will pull it apart: anagrams
+          hiding in the wording, words that could supply each part of the
+          answer, and strings that might be hiding inside the clue.
+        </p>
+      </section>
+
+      <SolverPanel
+        byLength={wordList?.by_length ?? {}}
+        corpusCounts={Object.fromEntries(corpusCounts)}
+        wordCount={wordList?.counts.total ?? 0}
+      />
+    </div>
+  );
+}

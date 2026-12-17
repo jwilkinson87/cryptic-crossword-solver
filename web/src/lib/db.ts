@@ -269,6 +269,33 @@ export function randomClue(
   return row ? getClue(row.id) : null;
 }
 
+/**
+ * How often each word appears as a crossword answer in the corpus.
+ *
+ * The solver uses this to rank its suggestions: a word that has been a
+ * real crossword answer is far more likely to be the fodder than one that
+ * only exists in a dictionary.
+ */
+export function answerWordCounts(): Map<string, number> {
+  const db = getDb();
+  const counts = new Map<string, number>();
+  if (!db) return counts;
+  try {
+    const rows = db
+      .prepare("SELECT answer FROM clues WHERE answer IS NOT NULL AND answer != ''")
+      .all() as { answer: string }[];
+    for (const { answer } of rows) {
+      for (const part of answer.toUpperCase().split(/[\s\-/]+/)) {
+        if (!/^[A-Z]{2,}$/.test(part)) continue;
+        counts.set(part, (counts.get(part) ?? 0) + 1);
+      }
+    }
+  } catch (err) {
+    console.error("Failed to count answer words:", err);
+  }
+  return counts;
+}
+
 export function getStats(): {
   total: number;
   withAnnotation: number;

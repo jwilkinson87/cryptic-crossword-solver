@@ -1,0 +1,348 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  analyse,
+  buildAnagramIndex,
+  parseEnumeration,
+  type Analysis,
+} from "@/lib/solver";
+
+interface Props {
+  byLength: Record<string, string[]>;
+  corpusCounts: Record<string, number>;
+  wordCount: number;
+}
+
+const EXAMPLES = [
+  { clue: "Frighten a bird out of trees (8)", enum: "8" },
+  { clue: "Nut out, with fruit on top (3,4)", enum: "3,4" },
+  { clue: "Grasp in storm, oddly (6)", enum: "6" },
+];
+
+export function SolverPanel({ byLength, corpusCounts, wordCount }: Props) {
+  const [clue, setClue] = useState("");
+  const [enumeration, setEnumeration] = useState("");
+
+  const counts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const [k, v] of Object.entries(corpusCounts)) m.set(k, v);
+    return m;
+  }, [corpusCounts]);
+
+  const anagramIndex = useMemo(
+    () => buildAnagramIndex(byLength),
+    [byLength],
+  );
+
+  const groups = useMemo(
+    () => parseEnumeration(enumeration),
+    [enumeration],
+  );
+
+  const analysis: Analysis | null = useMemo(() => {
+    if (!clue.trim()) return null;
+    return analyse({
+      clue,
+      enumeration,
+      byLength,
+      corpusCounts: counts,
+      anagramIndex,
+    });
+  }, [clue, enumeration, byLength, counts, anagramIndex]);
+
+  return (
+    <div className="space-y-6">
+      <form
+        className="card space-y-4 p-4"
+        onSubmit={(e) => e.preventDefault()}
+      >
+        <div>
+          <label
+            htmlFor="solve-clue"
+            className="mb-1.5 block text-xs font-medium tracking-wide text-ink-500 uppercase"
+          >
+            Clue
+          </label>
+          <textarea
+            id="solve-clue"
+            value={clue}
+            onChange={(e) => setClue(e.target.value)}
+            rows={2}
+            placeholder="Frighten a bird out of trees"
+            className="input font-serif text-lg"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-40">
+            <label
+              htmlFor="solve-enum"
+              className="mb-1.5 block text-xs font-medium tracking-wide text-ink-500 uppercase"
+            >
+              Answer length
+            </label>
+            <input
+              id="solve-enum"
+              value={enumeration}
+              onChange={(e) => setEnumeration(e.target.value)}
+              placeholder="3-4,7"
+              className="input font-mono"
+            />
+          </div>
+          <p className="flex-1 pb-2 text-xs text-ink-500">
+            Use commas for separate words and hyphens within one word, e.g.{" "}
+            <code className="font-mono">3-4,7</code> for a three-letter word, a
+            four-letter word and a seven-letter word.
+          </p>
+        </div>
+
+        {groups.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {groups.map((g) => (
+              <span key={g.label} className="chip font-mono">
+                {g.label}
+                <span className="opacity-60">{g.total} letters</span>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-ink-200 pt-3 dark:border-ink-800">
+          <span className="text-xs text-ink-500">Try:</span>
+          {EXAMPLES.map((ex) => (
+            <button
+              key={ex.clue}
+              type="button"
+              onClick={() => {
+                setClue(ex.clue);
+                setEnumeration(ex.enum);
+              }}
+              className="chip cursor-pointer hover:bg-ink-100 dark:hover:bg-ink-800"
+            >
+              {ex.clue}
+            </button>
+          ))}
+        </div>
+      </form>
+
+      {!analysis && (
+        <div className="card px-6 py-12 text-center text-sm text-ink-500">
+          Type a clue above and this page will start pulling it apart.
+        </div>
+      )}
+
+      {analysis && <Results analysis={analysis} wordCount={wordCount} />}
+    </div>
+  );
+}
+
+function Results({
+  analysis,
+  wordCount,
+}: {
+  analysis: Analysis;
+  wordCount: number;
+}) {
+  const {
+    groups,
+    clueWords,
+    anagrams,
+    fodder,
+    hidden,
+    groupSuggestions,
+    wholeAnswers,
+  } = analysis;
+
+  const nothing =
+    anagrams.length === 0 &&
+    fodder.length === 0 &&
+    hidden.length === 0 &&
+    groupSuggestions.length === 0 &&
+    wholeAnswers.length === 0;
+
+  return (
+    <div className="space-y-5">
+      {wholeAnswers.length > 0 && (
+        <section className="card p-5">
+          <SectionHeading
+            title="Whole answers in the clue"
+            hint="These words appear in the clue and are also crossword answers in their own right."
+          />
+          <ul className="mt-3 flex flex-wrap gap-1.5">
+            {wholeAnswers.map((w) => (
+              <li key={w.word}>
+                <span className="chip dev-chip dev-charade font-mono">
+                  {w.word}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {anagrams.length > 0 && (
+        <section className="card p-5">
+          <SectionHeading
+            title="Significant anagrams"
+            hint="Sequences of clue words whose letters rearrange into another word."
+          />
+          <ul className="mt-3 space-y-2">
+            {anagrams.map((a) => (
+              <li
+                key={`${a.source}-${a.word}`}
+                className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-ink-100 pb-2 last:border-0 dark:border-ink-800"
+              >
+                <span className="font-mono font-semibold">{a.word}</span>
+                <span className="text-sm text-ink-500">
+                  from{" "}
+                  <span className="font-mono text-ink-700 dark:text-ink-200">
+                    {a.source}
+                  </span>
+                </span>
+                {a.corpusUses > 0 && (
+                  <span className="chip text-[11px]">
+                    answer {a.corpusUses}×
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {hidden.length > 0 && (
+        <section className="card p-5">
+          <SectionHeading
+            title="Hidden in the clue"
+            hint="Strings in the clue that spell a whole word — often the answer."
+          />
+          <ul className="mt-3 space-y-1.5">
+            {hidden.map((h) => (
+              <li key={`${h.text}-${h.group}`} className="text-sm">
+                <span className="font-mono font-semibold">{h.text}</span>
+                <span className="text-ink-500">
+                  {" "}
+                  — fits {h.group}
+                  {h.reversed && " (reading backwards)"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {groupSuggestions.length > 0 && (
+        <section className="space-y-4">
+          <SectionHeading
+            title="Possible wordplay elements"
+            hint="For each part of the answer, words of the right length that might supply it."
+          />
+          {groupSuggestions.map((s) => (
+            <div key={s.group.label} className="card p-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-serif text-lg font-semibold">
+                  {s.group.label}
+                </h3>
+                {s.anagramOfClue && (
+                  <span className="chip dev-chip dev-anagram">
+                    could be anagrammed from the clue
+                  </span>
+                )}
+              </div>
+              <div className="mt-3 space-y-3">
+                {s.slots.map((slot, i) => (
+                  <div key={i}>
+                    <p className="text-xs font-medium tracking-wide text-ink-500 uppercase">
+                      {slot.length} letters
+                    </p>
+                    {slot.candidates.length === 0 ? (
+                      <p className="mt-1 text-sm text-ink-400">
+                        no words of this length
+                      </p>
+                    ) : (
+                      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                        {slot.candidates.map((c) => (
+                          <li key={c.word}>
+                            <span className="chip font-mono">{c.word}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {fodder.length > 0 && (
+        <section className="card p-5">
+          <SectionHeading
+            title="Words of the same length as each clue word"
+            hint="Fodder candidates for a charade, or anagram material."
+          />
+          <div className="mt-3 space-y-4">
+            {fodder.map((f) => (
+              <div key={f.source}>
+                <p className="text-sm">
+                  <span className="font-mono font-semibold">{f.source}</span>
+                  <span className="text-ink-500"> — {f.length} letters</span>
+                </p>
+                <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                  {f.candidates.map((c) => (
+                    <li key={c.word}>
+                      <span className="chip font-mono">{c.word}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {clueWords.length > 0 && (
+        <section className="card p-5">
+          <SectionHeading
+            title="The clue, word by word"
+            hint="Each word on its own."
+          />
+          <ul className="mt-3 flex flex-wrap gap-1.5">
+            {clueWords.map((w, i) => (
+              <li key={`${w.word}-${i}`}>
+                <span className="chip">
+                  {w.word}
+                  <span className="opacity-50">{w.length}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {nothing && (
+        <div className="card px-6 py-10 text-center text-sm text-ink-500">
+          Nothing obvious yet. Try adding the answer length — it narrows the
+          search a lot.
+        </div>
+      )}
+
+      <p className="text-xs text-ink-400">
+        Suggestions come from a {wordCount.toLocaleString()}-word list built
+        from crossword answers and a standard dictionary. They are starting
+        points for your own reading, not answers.
+      </p>
+    </div>
+  );
+}
+
+function SectionHeading({ title, hint }: { title: string; hint: string }) {
+  return (
+    <div>
+      <h2 className="font-serif text-lg font-semibold">{title}</h2>
+      <p className="mt-0.5 text-sm text-ink-500">{hint}</p>
+    </div>
+  );
+}

@@ -35,6 +35,9 @@ export default function RootLayout({
               <Link href="/learn" className="rounded-md px-2.5 py-1.5 hover:bg-ink-100 dark:hover:bg-ink-800">
                 Learn
               </Link>
+              <Link href="/solve" className="rounded-md px-2.5 py-1.5 hover:bg-ink-100 dark:hover:bg-ink-800">
+                Solve
+              </Link>
               <Link href="/reference" className="rounded-md px-2.5 py-1.5 hover:bg-ink-100 dark:hover:bg-ink-800">
                 Reference
               </Link>

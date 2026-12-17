@@ -1,0 +1,70 @@
+import fs from "node:fs";
+import Database from "./web/node_modules/better-sqlite3/lib/index.js";
+import { analyse, buildAnagramIndex } from "./web/src/lib/solver.ts";
+
+const wl = JSON.parse(fs.readFileSync("data/wordlist.json", "utf8"));
+const idx = buildAnagramIndex(wl.by_length);
+
+// Mirror what the web app feeds the solver: how often each word is used as a
+// published crossword answer.
+const db = new Database("data/clues.db", { readonly: true });
+const counts = new Map();
+for (const row of db.prepare("SELECT answer FROM clues").all()) {
+  for (const w of (row.answer || "").split(/[\s\-/]+/)) {
+    if (/^[A-Z]{2,}$/.test(w)) counts.set(w, (counts.get(w) || 0) + 1);
+  }
+}
+db.close();
+
+const tests = [
+  { clue: "Frighten a bird out of trees (8)", enum: "8" },
+  { clue: "Nut out, with fruit on top (3,4)", enum: "3,4" },
+  { clue: "Stray cat, in the end, with teddy (8,3)", enum: "8,3" },
+  { clue: "Aching feet after long walk (6)", enum: "6" },
+  { clue: "Second city of the ancient world (6,3)", enum: "6,3" },
+  { clue: "Old King Cole called for a fiddler (7)", enum: "7" },
+];
+
+for (const t of tests) {
+  const a = analyse({
+    clue: t.clue,
+    enumeration: t.enum,
+    byLength: wl.by_length,
+    corpusCounts: counts,
+    anagramIndex: idx,
+  });
+  console.log("=".repeat(62));
+  console.log(t.clue, "=>", t.enum);
+  console.log("groups      :", a.groups.map((g) => g.label).join(", ") || "(none)");
+  console.log("whole answer:", a.wholeAnswers.map((w) => w.word).join(", ") || "(none)");
+  console.log(
+    "anagrams    :",
+    a.anagrams
+      .slice(0, 6)
+      .map((x) => `${x.source} -> ${x.word}${x.corpusUses ? ` (${x.corpusUses}x)` : ""}`)
+      .join(" | ") || "(none)",
+  );
+  console.log(
+    "hidden      :",
+    a.hidden
+      .slice(0, 6)
+      .map((h) => `${h.text}${h.reversed ? "(rev)" : ""}`)
+      .join(", ") || "(none)",
+  );
+  console.log(
+    "group slots :",
+    a.groupSuggestions
+      .map(
+        (s) =>
+          s.group.label +
+          ": " +
+          s.slots
+            .map(
+              (x) =>
+                `${x.length}[${x.candidates.slice(0, 5).map((c) => c.word).join("/")}]`,
+            )
+            .join(" + "),
+      )
+      .join("   ") || "(none)",
+  );
+}
