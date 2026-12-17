@@ -1,0 +1,218 @@
+@import "tailwindcss";
+
+/*
+  Design tokens.
+
+  The palette is built around a warm "newsprint" background for the clue
+  text, with a distinct accent colour per wordplay device. Those accent
+  colours are used consistently in the breakdown, the filters and the
+  lesson cards, so a learner can learn to read the colours.
+*/
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia,
+    "Times New Roman", serif;
+
+  --color-ink-50: oklch(0.98 0.004 90);
+  --color-ink-100: oklch(0.95 0.006 85);
+  --color-ink-200: oklch(0.89 0.008 80);
+  --color-ink-300: oklch(0.8 0.01 75);
+  --color-ink-400: oklch(0.66 0.012 70);
+  --color-ink-500: oklch(0.54 0.014 65);
+  --color-ink-600: oklch(0.44 0.016 60);
+  --color-ink-700: oklch(0.35 0.018 55);
+  --color-ink-800: oklch(0.27 0.018 50);
+  --color-ink-900: oklch(0.21 0.017 45);
+  --color-ink-950: oklch(0.16 0.015 40);
+
+  /* Device accents */
+  --color-dev-anagram: oklch(0.62 0.17 25);
+  --color-dev-reversal: oklch(0.58 0.16 305);
+  --color-dev-hidden: oklch(0.6 0.14 195);
+  --color-dev-container: oklch(0.62 0.14 145);
+  --color-dev-insertion: oklch(0.66 0.15 85);
+  --color-dev-deletion: oklch(0.58 0.16 15);
+  --color-dev-homophone: oklch(0.58 0.15 260);
+  --color-dev-alternation: oklch(0.62 0.15 330);
+  --color-dev-charade: oklch(0.55 0.12 210);
+  --color-dev-double-definition: oklch(0.6 0.13 170);
+  --color-dev-crucible: oklch(0.55 0.12 60);
+  --color-dev-appearance: oklch(0.58 0.13 250);
+  --color-dev-before-after: oklch(0.6 0.12 100);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-ink-50 text-ink-900 font-sans antialiased;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    body {
+      @apply bg-ink-950 text-ink-100;
+    }
+  }
+
+  ::selection {
+    @apply bg-amber-300/60 text-ink-950;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-ink-200 bg-white shadow-sm;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .card {
+      @apply border-ink-800 bg-ink-900;
+    }
+  }
+
+  .clue-text {
+    @apply font-serif text-lg leading-relaxed;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5
+           text-xs font-medium whitespace-nowrap;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border
+           border-ink-200 bg-white px-3 py-2 text-sm font-medium
+           transition-colors hover:bg-ink-100
+           focus-visible:ring-2 focus-visible:ring-ink-400 focus-visible:outline-none
+           disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .btn {
+      @apply border-ink-800 bg-ink-900 hover:bg-ink-800;
+    }
+  }
+
+  .btn-primary {
+    @apply border-transparent bg-ink-900 text-white hover:bg-ink-800;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .btn-primary {
+      @apply bg-ink-100 text-ink-900 hover:bg-ink-200;
+    }
+  }
+
+  .input {
+    @apply w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm
+           placeholder:text-ink-400 focus:border-ink-400 focus:ring-2
+           focus:ring-ink-200 focus:outline-none;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .input {
+      @apply border-ink-800 bg-ink-950 placeholder:text-ink-500
+             focus:border-ink-600 focus:ring-ink-800;
+    }
+  }
+}
+
+/* --- Wordplay highlighting ------------------------------------------------ */
+
+.hl-definition {
+  @apply font-semibold text-ink-900 underline decoration-ink-400 decoration-2
+         underline-offset-4;
+}
+
+.hl-wordplay {
+  @apply rounded-sm bg-amber-200/60 px-0.5 text-ink-900;
+}
+
+.hl-fodder {
+  @apply rounded-sm bg-sky-200/60 px-0.5 text-ink-900;
+}
+
+@media (prefers-color-scheme: dark) {
+  .hl-definition {
+    @apply text-ink-50 decoration-ink-500;
+  }
+  .hl-wordplay {
+    @apply bg-amber-400/20 text-amber-100;
+  }
+  .hl-fodder {
+    @apply bg-sky-400/20 text-sky-100;
+  }
+}
+
+/* --- Device accent colours ------------------------------------------------ */
+
+.dev-anagram {
+  --dev: var(--color-dev-anagram);
+}
+.dev-reversal {
+  --dev: var(--color-dev-reversal);
+}
+.dev-hidden {
+  --dev: var(--color-dev-hidden);
+}
+.dev-container {
+  --dev: var(--color-dev-container);
+}
+.dev-insertion {
+  --dev: var(--color-dev-insertion);
+}
+.dev-deletion {
+  --dev: var(--color-dev-deletion);
+}
+.dev-homophone {
+  --dev: var(--color-dev-homophone);
+}
+.dev-alternation {
+  --dev: var(--color-dev-alternation);
+}
+.dev-charade {
+  --dev: var(--color-dev-charade);
+}
+.dev-double_definition {
+  --dev: var(--color-dev-double-definition);
+}
+.dev-crucible {
+  --dev: var(--color-dev-crucible);
+}
+.dev-appearance {
+  --dev: var(--color-dev-appearance);
+}
+.dev-before_after {
+  --dev: var(--color-dev-before-after);
+}
+
+.dev-chip {
+  @apply border-transparent;
+  color: var(--dev);
+  background-color: color-mix(in oklab, var(--dev) 12%, transparent);
+  border-color: color-mix(in oklab, var(--dev) 30%, transparent);
+}
+
+.dev-dot {
+  background-color: var(--dev);
+}
+
+.dev-rule {
+  border-color: color-mix(in oklab, var(--dev) 35%, transparent);
+}
+
+/* --- Scrollbars ------------------------------------------------------------ */
+
+@supports (scrollbar-width: thin) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink-300) transparent;
+  }
+}

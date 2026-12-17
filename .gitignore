@@ -1,11 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
 .venv/
+venv/
+*.egg-info/
+
+# Node
 node_modules/
 .next/
 out/
-data/*.db
-data/*.db-journal
+*.tsbuildinfo
+
+# Scraped data (regenerate with `python -m pipeline.scrape`)
 data/raw/
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/*.db.lock
+
+# Local
+.env
+.env.local
 .DS_Store
-*.pyc
-__pycache__/
-next-env.d.ts

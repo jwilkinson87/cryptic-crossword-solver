@@ -1,0 +1,212 @@
+{
+  "lessons": {
+    "anagram": {
+      "name": "Anagram",
+      "group": "rearrangement",
+      "summary": "Rearrange the letters of the fodder to get the answer.",
+      "explain": "An anagram indicator tells you to rearrange the letters of a word or phrase (the 'fodder') to produce the answer. The fodder and the answer always contain exactly the same letters.",
+      "look_for": [
+        "mixed, confused, wild, out (as in 'wildly rearranged')",
+        "shaking, tumbling, stirring",
+        "thrown together, jumbled",
+        "'rearranged', 'in a new order', 'confused'"
+      ],
+      "example": "Example: 'Wild confusion in the orchestra pits (8)' \u2192 STRUCTURE."
+    },
+    "reversal": {
+      "name": "Reversal",
+      "group": "rearrangement",
+      "summary": "Read the fodder backwards.",
+      "explain": "A reversal indicator tells you to read the fodder from right to left. The answer is the reversed form of the fodder, letter for letter.",
+      "look_for": [
+        "backwards, reversed, turned around",
+        "'going back', 'retreating', 'in reverse'",
+        "'returning', 'recalling'",
+        "'confused', 'in a spin', 'about turn'"
+      ],
+      "example": "Example: 'Back yard fencing weak and sagging (6)' \u2192 DROOPY. 'YD' (yard, backwards) contains 'POOR' (weak)."
+    },
+    "hidden": {
+      "name": "Hidden",
+      "group": "rearrangement",
+      "summary": "The answer is hidden in the clue, in consecutive letters.",
+      "explain": "The answer is spelled out by a run of consecutive letters inside the clue itself. There is no fodder to rearrange \u2014 the letters are simply sitting there.",
+      "look_for": [
+        "hidden, concealed, tucked away",
+        "'in part of the clue', 'inside'",
+        "'not seen', 'out of sight'"
+      ],
+      "example": "Example: 'SomeHIdeous crime' hides HIDEOUS \u2014 usually signalled by a word like 'hidden' or 'partly seen'."
+    },
+    "container": {
+      "name": "Container",
+      "group": "containment",
+      "summary": "One word or phrase is put inside another.",
+      "explain": "A container indicator tells you to place one piece of wordplay inside another. The outer piece usually provides the first and last letters, the inner piece the middle.",
+      "look_for": [
+        "holding, containing, carrying, housing",
+        "around, surrounding, outside of",
+        "'embraces', 'encloses', 'packs'"
+      ],
+      "example": "Example: 'Charge to pack knick-knacks hurriedly (7)' \u2192 AGITATO. 'AGIO' (charge) contains 'TAT' (knick-knacks)."
+    },
+    "insertion": {
+      "name": "Insertion",
+      "group": "containment",
+      "summary": "One word or phrase is put inside another.",
+      "explain": "Like a container, but the indicator makes the direction explicit: the inner piece is inserted into the outer one. Sometimes only the first or last letter of the outer word is used.",
+      "look_for": [
+        "inserted in, put into, placed inside",
+        "entering, going into, invading",
+        "'dropped into', 'pushed into'"
+      ],
+      "example": "Example: 'Foreign letter coming in is the French letter (7)' \u2192 EPISTLE. 'PI' (foreign letter) inserted into 'ESTLE'."
+    },
+    "deletion": {
+      "name": "Deletion",
+      "group": "containment",
+      "summary": "Take some letters away from a word.",
+      "explain": "A deletion indicator tells you to remove part of the fodder to leave the answer. The missing letters are usually indicated somewhere in the clue.",
+      "look_for": [
+        "without, missing, lacking",
+        "removing, deleting, dropping",
+        "'after', 'once gone', 'minus'",
+        "'headless', 'endless', 'gutted'"
+      ],
+      "example": "Example: 'Back yard fencing weak and sagging (6)' \u2014 'YARD' with 'AR' (fencing = ironmongery) removed gives 'YD'."
+    },
+    "homophone": {
+      "name": "Homophone",
+      "group": "sound",
+      "summary": "A word that sounds the same as the answer but is spelled differently.",
+      "explain": "The clue points at a word that merely sounds like the answer. The answer is a different word, spelled differently, but pronounced the same.",
+      "look_for": [
+        "sounds like, in sound, by ear",
+        "'heard as', 'audibly'"
+      ],
+      "example": "Example: 'We hear the sound of gunfire (6)' \u2192 OUTFIRES."
+    },
+    "alternation": {
+      "name": "Alternation",
+      "group": "rearrangement",
+      "summary": "Take every other letter of the fodder.",
+      "explain": "An alternation indicator tells you to take alternate letters \u2014 usually every other one \u2014 from the fodder. Sometimes it applies to just one half of the fodder.",
+      "look_for": [
+        "alternately, every other letter",
+        "odd letters, even letters",
+        "regularly, at intervals, intermittently"
+      ],
+      "example": "Example: 'Regularly cut bread unevenly (7)' \u2192 BUTTERED, taking alternate letters of 'BREAD UNEVENLY'."
+    },
+    "charade": {
+      "name": "Charade",
+      "group": "word-building",
+      "summary": "Build the answer from pieces, each clued separately.",
+      "explain": "A charade splits the answer into parts, each of which is clued in turn. The parts are concatenated in order to make the answer. Charades are the most common device in British crosswords.",
+      "look_for": [
+        "no indicator at all \u2014 the clue simply reads as two or more definitions",
+        "commas separating the parts"
+      ],
+      "example": "Example: 'Put a stop to Rugby's foul school leader (5,2,3,4)' \u2192 KNOCK ON THE HEAD. 'KNOCK ON' is the Rugby foul, 'THE HEAD' the school leader."
+    },
+    "double_definition": {
+      "name": "Double definition",
+      "group": "word-building",
+      "summary": "Two definitions of the same answer, with no wordplay.",
+      "explain": "Both halves of the clue define the answer independently. There is no fodder and no indicator \u2014 the clue is simply two definitions in one.",
+      "look_for": [
+        "no indicator; often a comma or 'or' between two definitions"
+      ],
+      "example": "Example: 'Foot of the mountain, and a pig's snout (4)' \u2192 TARN / with the other reading."
+    },
+    "appearance": {
+      "name": "Appearance",
+      "group": "word-building",
+      "summary": "The answer appears in the clue, but not in consecutive letters.",
+      "explain": "The answer's letters are scattered through the clue, not in one contiguous run. Sometimes the indicator is a word meaning 'shows' or 'seen'.",
+      "look_for": [
+        "seen, showing, displayed, glimpsed",
+        "'cropped', 'displayed', 'in view'"
+      ],
+      "example": "Example: the answer's letters appear, in order, spread through the clue."
+    },
+    "before_after": {
+      "name": "Before / after",
+      "group": "word-building",
+      "summary": "Put one part of a word before or after another.",
+      "explain": "The answer is formed by placing one piece of wordplay before or after another, usually with a shared letter between them.",
+      "look_for": [
+        "'before', 'after', 'preceding', 'following'",
+        "'entering', 'exiting'"
+      ],
+      "example": "Example: 'Head of the class, then the end of term (8)'."
+    },
+    "crucible": {
+      "name": "Crucible",
+      "group": "rearrangement",
+      "summary": "Take letters out of one word and put them into another.",
+      "explain": "A 'crucible' takes letters out of one fodder word and adds them to another, in the same way a crucible melts one metal into another.",
+      "look_for": [
+        "'in place of', 'instead of'"
+      ],
+      "example": "Example: letters moved from one word into another."
+    }
+  },
+  "groups": {
+    "anagram": "rearrangement",
+    "reversal": "rearrangement",
+    "hidden": "rearrangement",
+    "alternation": "rearrangement",
+    "crucible": "rearrangement",
+    "container": "containment",
+    "insertion": "containment",
+    "deletion": "containment",
+    "charade": "word-building",
+    "double_definition": "word-building",
+    "appearance": "word-building",
+    "before_after": "word-building",
+    "homophone": "sound"
+  },
+  "groupLabels": {
+    "rearrangement": "Rearranging letters",
+    "containment": "Fitting words together",
+    "word-building": "Building the answer",
+    "sound": "Sounds alike",
+    "general": "General techniques"
+  },
+  "ordered": [
+    [
+      "rearrangement",
+      [
+        "anagram",
+        "reversal",
+        "hidden",
+        "alternation",
+        "crucible"
+      ]
+    ],
+    [
+      "containment",
+      [
+        "container",
+        "insertion",
+        "deletion"
+      ]
+    ],
+    [
+      "word-building",
+      [
+        "charade",
+        "double_definition",
+        "appearance",
+        "before_after"
+      ]
+    ],
+    [
+      "sound",
+      [
+        "homophone"
+      ]
+    ]
+  ]
+}
