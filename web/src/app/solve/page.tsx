@@ -35,6 +35,7 @@ export default async function SolvePage() {
                 definitions: synonyms.definitions,
                 examples: synonyms.examples,
                 byWordAnswers: synonyms.byWordAnswers,
+                quality: synonyms.quality,
               }
             : null
         }

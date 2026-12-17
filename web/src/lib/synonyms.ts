@@ -35,6 +35,19 @@ export interface SynonymIndex {
    * ever appeared against a longer phrase, so the short ones show up too.
    */
   byWordAnswers?: Record<string, Record<string, string[]>>;
+  /**
+   * Word -> definition -> how well that definition expresses the word.
+   *
+   * The dataset's "definition" is really the setter's underlined span in the
+   * clue, so it is often a piece of wordplay rather than a description. The
+   * quality score separates the two:
+   *
+   *   3  the definition *is* the word            ("girl")
+   *   2  the word heads the phrase               ("another city", "a girl")
+   *   1  the word merely appears in the phrase   ("citizen of another country")
+   *   0  the word does not appear at all
+   */
+  quality?: Record<string, Record<string, number>>;
   /** A couple of real clues per definition, to show what it looks like. */
   examples: Record<string, [string, string][]>;
 }

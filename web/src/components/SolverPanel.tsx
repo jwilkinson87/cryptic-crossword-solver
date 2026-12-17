@@ -20,6 +20,12 @@ interface Props {
     definitions: Record<string, string[]>;
     examples?: Record<string, [string, string][]>;
     byWordAnswers?: Record<string, Record<string, string[]>>;
+    /**
+     * Word -> definition -> how well the definition expresses the word.
+     * 3 = the definition is the word, 2 = the word heads the phrase,
+     * 1 = the word only appears somewhere inside the phrase.
+     */
+    quality?: Record<string, Record<string, number>>;
   } | null;
   /** How many distinct definitions the thesaurus knows about. */
   synonymCount: number;
@@ -214,7 +220,7 @@ function Results({
         <section className="space-y-3">
           <SectionHeading
             title="Synonyms for each word"
-            hint="Every published answer whose own definition mentions that word of your clue, grouped by length. This is usually where the definition sits."
+            hint="Published answers whose own definition matches that word of your clue, grouped by length. Only definitions where the word really carries the meaning are shown."
           />
           {synonymWords.map((s) => (
             <details key={s.word} className="card group p-5">
@@ -230,6 +236,20 @@ function Results({
                 </div>
               </summary>
               <div className="mt-3 space-y-3">
+                {s.definitions.length > 0 && (
+                  <div>
+                    <p className="text-xs font-medium tracking-wide text-ink-500 uppercase">
+                      Clued as
+                    </p>
+                    <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                      {s.definitions.slice(0, 12).map((d) => (
+                        <li key={d.definition}>
+                          <span className="chip">{d.definition}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {s.byLength.map((bucket) => (
                   <div key={bucket.length}>
                     <p className="text-xs font-medium tracking-wide text-ink-500 uppercase">

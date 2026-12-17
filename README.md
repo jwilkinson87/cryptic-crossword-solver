@@ -160,6 +160,10 @@ curl -L -o data/raw/jeggers_crosswords.csv \
 python -m pipeline.synonyms
 ```
 
+The builder also drops definitions that are only a determiner, pronoun or
+adverb ("another", "this", "Many", "hurriedly"), because those are fragments
+of the wordplay rather than definitions.
+
 All three files live under `data/`, so they reach the container through the same
 volume mount.
 
@@ -170,11 +174,21 @@ apart:
 
 - **Whole answers in the clue** — words that are themselves crossword answers,
   which are often the definition or a fodder piece in disguise.
-- **Synonyms for each word** — for every word in your clue, every published
-  crossword answer whose own definition mentions that word, grouped by letter
+- **Synonyms for each word** — for every word in your clue, the published
+  crossword answers whose own definition matches that word, grouped by letter
   count. Each word is a collapsed card, and the lengths matching your
   enumeration are listed first. This is the closest thing to a thesaurus for
   crosswords, and it is where you will usually find the definition.
+
+  The source dataset's "definition" is really the setter's *underlined* span in
+  the clue, which is often wordplay rather than a description — in "Alfred
+  leaves one country for **another**" the underlined word is the fodder, not
+  the meaning. So each match is scored on how well the word expresses the
+  definition: the definition *is* the word (3), the word heads the phrase (2),
+  or the word merely appears somewhere inside it (1). Only scores of 2 and
+  above are shown, which is what keeps "citizen of **another** country" from
+  making "another" look like a synonym of ISRAELI. Each card also lists the
+  definitions its answers came from, so you can see why they are there.
 - **Answers sharing a definition** — published crossword answers whose own
   definition matches the wording of your clue, grouped by definition and
   labelled with the parts of the enumeration they fit. This is usually where

@@ -18,6 +18,7 @@ if (fs.existsSync("data/synonyms.json")) {
     definitions: raw.definitions,
     examples: raw.examples,
     byWordAnswers: raw.byWordAnswers,
+    quality: raw.quality,
   };
 }
 
@@ -42,6 +43,7 @@ const tests = [
   { clue: "Old King Cole called for a fiddler (7)", enum: "7" },
   { clue: "Girl in a red dress (7)", enum: "7" },
   { clue: "Very fast runner (8)", enum: "8" },
+  { clue: "another bag eventually contains cattle feed (7)", enum: "7" },
 ];
 
 for (const t of tests) {
@@ -103,7 +105,7 @@ for (const t of tests) {
       .slice(0, 3)
       .map(
         (w) =>
-          `${w.word}: ` +
+          `${w.word} (q${w.quality}): ` +
           w.byLength
             .slice(0, 4)
             .map((b) => `(${b.length}) ${b.answers.slice(0, 6).join(",")}`)

@@ -79,6 +79,12 @@ export type SynonymWord = {
   definitions: SynonymHit[];
   /** Every answer for these definitions, grouped by letter count. */
   byLength: { length: number; answers: string[] }[];
+  /**
+   * The best match quality found for this word:
+   * 3 = some definition *is* this word, 2 = the word heads a phrase,
+   * 1 = the word only appears inside a phrase.
+   */
+  quality: number;
 };
 
 export type Analysis = {
@@ -221,6 +227,12 @@ export type SolverInput = {
     definitions: Record<string, string[]>;
     examples?: Record<string, [string, string][]>;
     byWordAnswers?: Record<string, Record<string, string[]>>;
+    /**
+     * word -> definition -> how well the definition expresses the word.
+     * 3 = the definition is the word, 2 = the word heads the phrase,
+     * 1 = the word merely appears in the phrase, 0 = not at all.
+     */
+    quality?: Record<string, Record<string, number>>;
   } | null;
 };
 
@@ -233,6 +245,20 @@ const MAX_SYNONYM_LENGTHS = 8;
 export const MAX_SYNONYM_PER_LENGTH = 24;
 /** How many clue words to show synonyms for. */
 const MAX_SYNONYM_WORDS = 8;
+/**
+ * The weakest match we will show.
+ *
+ * 3 = the definition *is* the word ("girl")
+ * 2 = the word heads the phrase ("another city", "a girl")
+ * 1 = the word merely appears somewhere in the phrase
+ *
+ * Level 1 is where the noise lives: the dataset records the setter's
+ * underlined span as the "definition", so "citizen of another country" makes
+ * "another" look like a synonym of ISRAELI when it is really a word that
+ * happens to sit inside the phrase. Level 2 keeps the useful matches
+ * ("another city") without the grammatical filler.
+ */
+const MIN_SYNONYM_QUALITY = 2;
 
 /** Words that never make a useful definition key on their own. */
 const SYNONYM_STOPWORDS = new Set([
@@ -287,6 +313,17 @@ export function findSynonyms(
     const answers = index.definitions[definition];
     if (!answers || answers.length < 2) continue;
 
+    // Skip definitions where the clue's wording merely passes through the
+    // definition. "citizen of another country" does not make the clue's
+    // "another" a synonym of anything: the word is buried in a phrase
+    // about citizenship.
+    const words = definition.split(/[^a-z]+/).filter(Boolean);
+    const best = Math.max(
+      0,
+      ...words.map((w) => index.quality?.[w]?.[definition] ?? 0)
+    );
+    if (best < MIN_SYNONYM_QUALITY) continue;
+
     const hit = buildSynonymHit(definition, answers, groups, index);
     results.push(hit);
     if (results.length >= MAX_SYNONYM_GROUPS) break;
@@ -339,6 +376,12 @@ export function findSynonymWords(
     const defs = index.byWord[word];
     if (!defs || !defs.length) continue;
 
+    // How well does this word express the definitions it appears in?
+    // The dataset's "definition" is really the setter's underlined span, so
+    // "citizen of another country" mentions "another" without "another"
+    // being what the answer means. The quality map tells the two apart.
+    const quality = index.quality?.[word] ?? {};
+
     // The definition groups behind this word, best first.
     const hits: SynonymHit[] = [];
     for (const definition of defs) {
@@ -347,21 +390,33 @@ export function findSynonymWords(
       hits.push(buildSynonymHit(definition, answers, groups, index));
     }
     hits.sort((a, b) => {
+      // A definition that is exactly the word wins outright.
       const ax = a.definition === word ? 0 : 1;
       const bx = b.definition === word ? 0 : 1;
       if (ax !== bx) return ax - bx;
+      // Then the best structural match, then a short definition, then the
+      // number of answers it covers.
+      const aq = quality[a.definition] ?? 0;
+      const bq = quality[b.definition] ?? 0;
+      if (aq !== bq) return bq - aq;
       return (
         a.definition.length - b.definition.length ||
         b.answers.length - a.answers.length
       );
     });
 
+    const best = Math.max(0, ...hits.map((h) => quality[h.definition] ?? 0));
+    // Only show the word when the definition genuinely expresses it. A word
+    // that only ever appears buried inside someone else's definition is
+    // not a synonym of anything.
+    if (best < MIN_SYNONYM_QUALITY) continue;
+
     // Every answer for this word, by length. This index keeps the answers
     // that only ever appeared against a longer phrase, so two and three
     // letter answers survive.
-    const byLength = buildByLength(word, index, groups);
+    const byLength = buildByLength(word, index, groups, quality, best);
 
-    out.push({ word, definitions: hits, byLength });
+    out.push({ word, definitions: hits, byLength, quality: best });
   }
 
   return out;
@@ -370,11 +425,17 @@ export function findSynonymWords(
 /**
  * The answers for one word, grouped by letter count and ordered so the ones
  * that fit the enumeration come first.
+ *
+ * `quality` says how well each definition expresses the word. Answers that
+ * only turned up because the word was buried in an unrelated definition are
+ * pushed to the back, and with `minQuality` at 2 they are dropped entirely.
  */
 function buildByLength(
   word: string,
   index: NonNullable<SolverInput["synonymIndex"]>,
-  groups: Group[]
+  groups: Group[],
+  quality: Record<string, number> = {},
+  minQuality: number = MIN_SYNONYM_QUALITY
 ): { length: number; answers: string[] }[] {
   const table = index.byWordAnswers?.[word];
 

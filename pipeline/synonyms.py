@@ -40,6 +40,99 @@ _STOPWORDS = {
 }
 _WORD_RE = re.compile(r"[A-Za-z]+")
 
+# ---------------------------------------------------------------------------
+# Definition quality
+#
+# The `definition` column in this dataset is the setter's *underlined* part of
+# the clue, not a clean semantic definition.  It is very often a piece of
+# wordplay fodder or a grammatical filler rather than a description of the
+# answer:
+#
+#   "Alfred leaves one country for another" (7) = AUSTRIA   def: "another"
+#   "citizen of another country" (7)            = ISRAELI   def: "citizen of another country"
+#   "Charge to pack knick-knacks hurriedly" (7) = AGITATO   def: "hurriedly"
+#
+# So "another" would otherwise be reported as a synonym of AUSTRIA, ISRAELI,
+# BANANAS, CHICAGO and friends, when all that has happened is that the word
+# appears somewhere in the underlined span.
+#
+# Two rules clean this up:
+#
+#   1.  A definition that is *only* a determiner, pronoun or adverb is not a
+#       definition at all ("another", "this", "Many", "hurriedly").
+#   2.  A definition that *contains* the word but where the word is not the
+#       head of the phrase is a weak match -- "citizen of another country"
+#       mentions "another" but is really about "country".
+#
+# The head of a phrase is its last significant word, so "another country" has
+# the head "country" and "another" alone has the head "another".
+# ---------------------------------------------------------------------------
+
+# Determiners and pronouns that can stand alone as a definition only by
+# accident.  These are dropped entirely.
+_DETERMINERS = {
+    "a", "an", "the", "this", "that", "these", "those", "one", "another",
+    "other", "some", "any", "every", "each", "either", "neither", "much",
+    "many", "more", "most", "such", "all", "both", "no", "of", "in", "on",
+    "at", "to", "for", "and", "or", "by", "with", "from", "as", "is", "it",
+    "its", "s", "he", "she", "they", "we", "you", "his", "her", "their",
+}
+# A bare adverb is a fragment of the wordplay ("roguishly", "hurriedly").
+_ADVERB_RE = re.compile(r"^[a-z]+ly$")
+
+
+def _tokens(definition: str) -> list[str]:
+    """Lower-cased word tokens of a definition."""
+    return [w.lower() for w in _WORD_RE.findall(definition)]
+
+
+def _head_word(definition: str) -> str | None:
+    """The head of the phrase: its last word that is not a determiner.
+
+    "another country" -> "country"
+    "citizen of another country" -> "country"
+    "a girl" -> "girl"
+    """
+    words = [w for w in _tokens(definition) if w not in _DETERMINERS]
+    return words[-1] if words else None
+
+
+def _is_filler_definition(definition: str) -> bool:
+    """True when the definition is a grammatical fragment, not a description.
+
+    Only single-word definitions can be judged this way: a multi-word phrase
+    such as "very fast" is a perfectly good definition even though every word
+    in it might otherwise look like filler.
+    """
+    words = _tokens(definition)
+    if len(words) != 1:
+        return False
+    word = words[0]
+    if word in _DETERMINERS:
+        return True
+    return bool(_ADVERB_RE.match(word))
+
+
+def _definition_quality(definition: str, word: str) -> int:
+    """How well does `word` express `definition`?  Higher is better.
+
+    3  the definition *is* the word            ("girl", "another")
+    2  the word is the head of the phrase      ("another country", "a girl")
+    1  the word is inside the phrase but not the head ("citizen of another country")
+    0  the word does not appear at all
+    """
+    words = _tokens(definition)
+    if not words:
+        return 0
+    if words == [word]:
+        return 3
+    head = _head_word(definition)
+    if head == word:
+        return 2
+    if word in words:
+        return 1
+    return 0
+
 
 def _clean_definition(text: str) -> str:
     """Normalise a definition into a tidy lookup key.
@@ -81,6 +174,7 @@ def build(csv_path: Path = CSV_PATH, out_path: Path = OUT_PATH) -> dict:
     examples: dict[str, list[tuple[str, str]]] = defaultdict(list)
 
     rows = 0
+    filler = 0
     with csv_path.open(newline="", encoding="utf-8", errors="replace") as handle:
         reader = csv.DictReader(handle)
         for row in reader:
@@ -92,6 +186,12 @@ def build(csv_path: Path = CSV_PATH, out_path: Path = OUT_PATH) -> dict:
             if len(definition) > _MAX_DEFINITION_LEN:
                 continue
             if not _DEFINITION_RE.match(definition):
+                continue
+            # "another", "this", "hurriedly" and friends are fragments of
+            # the wordplay, not definitions.  Indexing them turns every
+            # answer into a "synonym" of every determiner.
+            if _is_filler_definition(definition):
+                filler += 1
                 continue
             groups[definition].add(answer)
             clue = (row.get("clue") or "").strip()
@@ -108,10 +208,19 @@ def build(csv_path: Path = CSV_PATH, out_path: Path = OUT_PATH) -> dict:
     # live in one-answer definitions, so we keep a second index that holds
     # every answer for any definition mentioning the word, no matter how
     # many answers the definition itself has.
+    #
+    # We also record, for every (word, definition) pair, how well the word
+    # expresses the definition, so the UI can put "girl" (the definition
+    # *is* "girl") above "citizen of another country" (which merely mentions
+    # "another").
     word_answers: dict[str, set[str]] = defaultdict(set)
+    word_quality: dict[str, dict[str, int]] = defaultdict(dict)
     for definition, answers in groups.items():
         for word in _index_words(definition):
             word_answers[word].update(answers)
+            quality = _definition_quality(definition, word)
+            if quality > word_quality[word].get(definition, 0):
+                word_quality[word][definition] = quality
 
     # Index by the words inside each definition.
     by_word: dict[str, list[str]] = defaultdict(list)
@@ -145,8 +254,16 @@ def build(csv_path: Path = CSV_PATH, out_path: Path = OUT_PATH) -> dict:
             str(length): sorted(buckets[length]) for length in sorted(buckets)
         }
 
+    # word -> definition -> how well that definition expresses the word.
+    # 3 = the definition is the word, 2 = the word heads the phrase,
+    # 1 = the word merely appears in the phrase.
+    quality_index = {
+        word: dict(sorted(defs.items()))
+        for word, defs in sorted(word_quality.items())
+    }
+
     payload = {
-        "version": 1,
+        "version": 2,
         "source": "jeggers/crosswords (ODbL-1.0)",
         "counts": {
             "rows_read": rows,
@@ -155,6 +272,7 @@ def build(csv_path: Path = CSV_PATH, out_path: Path = OUT_PATH) -> dict:
             "answers": len({a for answers in multi.values() for a in answers}),
             "index_words": len(word_index),
             "word_answer_index": len(by_word_answers),
+            "filler_definitions_dropped": filler,
         },
         # definition -> answers
         "definitions": multi,
@@ -164,6 +282,9 @@ def build(csv_path: Path = CSV_PATH, out_path: Path = OUT_PATH) -> dict:
         # definition mentioning that word. This includes the short answers
         # that only ever appeared against a longer phrase.
         "byWordAnswers": by_word_answers,
+        # word -> definition -> match quality, so the UI can rank a real
+        # definition above one that merely mentions the word.
+        "quality": quality_index,
         # a few clues per definition, to give the UI something to show
         "examples": {
             d: examples.get(d, [])[:3]
@@ -187,6 +308,7 @@ def main() -> None:
     print(f"  definitions          : {counts['definitions']:,}")
     print(f"  distinct answers     : {counts['answers']:,}")
     print(f"  indexed words        : {counts['index_words']:,}")
+    print(f"  filler defs dropped  : {counts['filler_definitions_dropped']:,}")
     payload = json.loads(OUT_PATH.read_text(encoding="utf-8"))
     for word in ("girl", "city", "woman", "fast", "small", "party"):
         defs = payload["byWord"].get(word, [])
