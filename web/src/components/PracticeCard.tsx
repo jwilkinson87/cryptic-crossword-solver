@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ClueDetail, Highlight } from "@/lib/db";
@@ -16,26 +16,33 @@ function normalise(s: string): string {
 }
 
 /**
- * How many hints the user has asked for. Each click of the hint button
- * advances one step:
+ * How many hints the user has asked for. The button walks through the
+ * stages below in order, one per click:
  *
- *   0 -> nothing shown
- *   1 -> the indicator word is pointed at (if the setter wrote it in the
- *        clue), without saying what kind of device it is
- *   2 -> the device is named
- *   3 -> the wordplay material is highlighted
- *   4 -> the definition is highlighted as well
+ *   - the indicator word is pointed at, without saying what kind of device
+ *     it is. This stage only appears when the setter actually wrote an
+ *     indicator word in the clue, which is the minority of clues.
+ *   - the device is named
+ *   - the wordplay material is highlighted
+ *   - the definition is highlighted as well
  */
 type HintLevel = 0 | 1 | 2 | 3 | 4;
 
-/** What the hint button says at each stage. */
-const HINT_LABEL: Record<HintLevel, string> = {
-  0: "Hint",
-  1: "What kind of wordplay?",
-  2: "Show the wordplay",
-  3: "Show the definition",
-  4: "All hints shown",
+/** The kinds of help a hint can give, in the order they are revealed. */
+type HintStageKind = "indicator" | "device" | "wordplay" | "definition";
+
+type HintStage = { kind: HintStageKind };
+
+/** What the hint button should say to move on to the next stage. */
+const NEXT_LABEL: Record<HintStageKind, string> = {
+  indicator: "What kind of wordplay?",
+  device: "Show the wordplay",
+  wordplay: "Show the definition",
+  definition: "All hints shown",
 };
+
+/** Ordinal names for the hint panels. */
+const ORDINAL = ["First", "Second", "Third", "Fourth"];
 
 /**
  * Find the setter's indicator word inside the clue text.
@@ -67,9 +74,8 @@ function findIndicatorSpan(
  * The check is deliberately lenient about case, spaces and punctuation, but
  * strict about the letters themselves.
  *
- * The hint gives a little help at a time. The first hint names the wordplay
- * device and points at the words that make up the wordplay. The second points
- * at the definition. Neither one gives the answer away.
+ * The hint gives a little help at a time, one step per click, and never
+ * gives the answer away.
  */
 export function PracticeCard({ clue }: { clue: ClueDetail }) {
   const router = useRouter();
@@ -104,19 +110,30 @@ export function PracticeCard({ clue }: { clue: ClueDetail }) {
     ? findIndicatorSpan(clue.clue, device.indicator)
     : null;
 
-  // How many hint stages this clue can offer.
-  //   1 -> the indicator word, if it is written in the clue
-  //   2 -> the device
-  //   3 -> the wordplay
-  //   4 -> the definition
-  //
-  // Every clue gets all four stages; the later ones adapt their wording if
-  // we have no span to point at.
-  const maxHint: HintLevel = 4;
+  /**
+   * The hints this clue can offer, in order. The indicator stage only
+   * appears when there is actually an indicator word in the clue to point
+   * at — which is the minority of clues, because most setters name the
+   * device only in their notes. There is nothing useful to say about an
+   * indicator that is not there, so we skip it rather than filling the
+   * space with a message about its absence.
+   */
+  const stages = useMemo(() => {
+    const list: HintStage[] = [];
+    if (indicatorSpan) {
+      list.push({ kind: "indicator" });
+    }
+    list.push({ kind: "device" });
+    list.push({ kind: "wordplay" });
+    list.push({ kind: "definition" });
+    return list;
+  }, [indicatorSpan]);
+
+  const reached = stages.slice(0, hint);
 
   // Which spans to paint, given how many hints have been asked for.
   const shown: Highlight[] = [];
-  if (hint >= 1 && indicatorSpan) {
+  if (reached.some((s) => s.kind === "indicator") && indicatorSpan) {
     shown.push({
       start: indicatorSpan.start,
       end: indicatorSpan.end,
@@ -125,7 +142,7 @@ export function PracticeCard({ clue }: { clue: ClueDetail }) {
       gloss: `the setter's word for this: ${device?.indicator ?? ""}`.trim(),
     });
   }
-  if (hint >= 3) {
+  if (reached.some((s) => s.kind === "wordplay")) {
     // The indicator highlight takes precedence, so drop any wordplay span
     // that overlaps it — otherwise it would swallow the indicator.
     shown.push(
@@ -137,7 +154,9 @@ export function PracticeCard({ clue }: { clue: ClueDetail }) {
       ),
     );
   }
-  if (hint >= 4) shown.push(...definitionHighlights);
+  if (reached.some((s) => s.kind === "definition")) {
+    shown.push(...definitionHighlights);
+  }
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -172,90 +191,80 @@ export function PracticeCard({ clue }: { clue: ClueDetail }) {
           </p>
         )}
 
-        {hint >= 1 && device && (
-          <div className="mt-4 rounded-lg border border-ink-200 bg-ink-50 p-4 dark:border-ink-700 dark:bg-ink-900">
+        {reached.map((stage, i) => (
+          <div
+            key={stage.kind}
+            className={`${i === 0 ? "mt-4" : "mt-3"} rounded-lg border border-ink-200 bg-ink-50 p-4 dark:border-ink-700 dark:bg-ink-900`}
+          >
             <p className="text-xs font-semibold tracking-widest text-ink-500 uppercase">
-              First hint
+              {ORDINAL[i]} hint
             </p>
-            {indicatorSpan ? (
+
+            {stage.kind === "indicator" && (
               <p className="mt-2 leading-relaxed">
                 The highlighted word is the indicator &mdash; the word that
                 tells you which device to use. What kind of device do you think
                 it is?
               </p>
-            ) : (
+            )}
+
+            {stage.kind === "device" && device && (
               <p className="mt-2 leading-relaxed">
-                There is no indicator word written in this clue. Setters often
-                leave it out and expect you to work it out from the wordplay
-                &mdash; so think about what the wording is doing to the answer.
+                It is{" "}
+                <span className="font-semibold">{deviceLabelFor(device.kind)}</span>
+                {device.indicator ? (
+                  <>
+                    {" "}
+                    &mdash; the setter called it{" "}
+                    <span className="font-semibold italic">{device.indicator}</span>{" "}
+                    in their notes
+                  </>
+                ) : null}
+                .
+              </p>
+            )}
+
+            {stage.kind === "wordplay" && (
+              <p className="mt-2 leading-relaxed">
+                {wordplayHighlights.length > 0 ? (
+                  <>
+                    The highlighted words are the pieces you need to work with
+                    &mdash; they are the fodder you rearrange, hide or chop up.
+                  </>
+                ) : (
+                  <>
+                    The setter&rsquo;s explanation below spells out how it is
+                    built.
+                  </>
+                )}
+              </p>
+            )}
+
+            {stage.kind === "definition" && (
+              <p className="mt-2 leading-relaxed">
+                {hasDefinition ? (
+                  <>
+                    The definition is the underlined part &mdash; it tells you
+                    what the answer actually <em>is</em>, rather than how it is
+                    built.
+                  </>
+                ) : definitionText ? (
+                  <>
+                    The definition is{" "}
+                    <span className="font-semibold">{definitionText}</span>{" "}
+                    &mdash; it tells you what the answer actually <em>is</em>,
+                    rather than how it is built.
+                  </>
+                ) : (
+                  <>
+                    The definition is the part of the clue that says what the
+                    answer <em>is</em>, rather than how it is built.
+                  </>
+                )}
               </p>
             )}
           </div>
-        )}
-
-        {hint >= 2 && device && (
-          <div className="mt-3 rounded-lg border border-ink-200 bg-ink-50 p-4 dark:border-ink-700 dark:bg-ink-900">
-            <p className="text-xs font-semibold tracking-widest text-ink-500 uppercase">
-              Second hint
-            </p>
-            <p className="mt-2 leading-relaxed">
-              It is <span className="font-semibold">{deviceLabelFor(device.kind)}</span>
-              {device.indicator ? (
-                <>
-                  {" "}
-                  &mdash; the setter called it{" "}
-                  <span className="font-semibold italic">{device.indicator}</span>{" "}
-                  in their notes
-                </>
-              ) : null}
-              .
-            </p>
-          </div>
-        )}
-
-        {hint >= 3 && (
-          <div className="mt-3 rounded-lg border border-ink-200 bg-ink-50 p-4 dark:border-ink-700 dark:bg-ink-900">
-            <p className="text-xs font-semibold tracking-widest text-ink-500 uppercase">
-              Third hint
-            </p>
-            {wordplayHighlights.length > 0 ? (
-              <p className="mt-2 leading-relaxed">
-                The highlighted words are the pieces you need to work with
-                &mdash; they are the fodder you rearrange, hide or chop up.
-              </p>
-            ) : (
-              <p className="mt-2 leading-relaxed">
-                The setter&rsquo;s explanation below spells out how it is built.
-              </p>
-            )}
-          </div>
-        )}
-
-        {hint >= 4 && (
-          <div className="mt-3 rounded-lg border border-ink-200 bg-ink-50 p-4 dark:border-ink-700 dark:bg-ink-900">
-            <p className="text-xs font-semibold tracking-widest text-ink-500 uppercase">
-              Fourth hint
-            </p>
-            {hasDefinition ? (
-              <p className="mt-2 leading-relaxed">
-                The definition is the underlined part &mdash; it tells you what
-                the answer actually <em>is</em>, rather than how it is built.
-              </p>
-            ) : definitionText ? (
-              <p className="mt-2 leading-relaxed">
-                The definition is{" "}
-                <span className="font-semibold">{definitionText}</span> &mdash; it
-                tells you what the answer actually <em>is</em>, rather than how
-                it is built.
-              </p>
-            ) : (
-              <p className="mt-2 leading-relaxed">
-                The definition is the part of the clue that says what the answer{" "}
-                <em>is</em>, rather than how it is built.
-              </p>
-            )}
-          </div>
-        )}
+        ))}
 
         <div className="mt-6 flex flex-wrap items-center gap-2">
           <form onSubmit={onSubmit} className="flex flex-1 flex-wrap gap-2">
@@ -276,13 +285,13 @@ export function PracticeCard({ clue }: { clue: ClueDetail }) {
             </button>
           </form>
 
-          {hint < maxHint ? (
+          {hint < stages.length ? (
             <button
               type="button"
               className="btn"
               onClick={() => setHint((h) => (h + 1) as HintLevel)}
             >
-              {HINT_LABEL[hint]}
+              {NEXT_LABEL[stages[hint].kind]}
             </button>
           ) : (
             <span className="text-sm text-ink-500">All hints shown</span>
