@@ -17,6 +17,7 @@ if (fs.existsSync("data/synonyms.json")) {
     byWord: raw.byWord,
     definitions: raw.definitions,
     examples: raw.examples,
+    byWordAnswers: raw.byWordAnswers,
   };
 }
 
@@ -93,6 +94,20 @@ for (const t of tests) {
       .map(
         (s) =>
           `${s.definition} -> ${s.answers.slice(0, 8).join(", ")}${s.fits.length ? ` [fits ${s.fits.join("/")}]` : ""}`,
+      )
+      .join(" | ") || "(none)",
+  );
+  console.log(
+    "per word    :",
+    a.synonymWords
+      .slice(0, 3)
+      .map(
+        (w) =>
+          `${w.word}: ` +
+          w.byLength
+            .slice(0, 4)
+            .map((b) => `(${b.length}) ${b.answers.slice(0, 6).join(",")}`)
+            .join(" "),
       )
       .join(" | ") || "(none)",
   );
