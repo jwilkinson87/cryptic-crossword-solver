@@ -18,7 +18,8 @@ The ODbl requires that the database be attributed. This project:
 * does not imply that the original author endorses this application.
 
 The database contents in this repository are therefore made available under
-the **Open Database License (ODbL) v1.0**.
+the **Open Database License (ODbL) v1.0**. The database is committed to the
+repository via Git LFS, so it is redistributed as part of this project.
 
 > You are free to share and adapt the database. If you do, you must attribute
 > the original source and keep the same licence. See
