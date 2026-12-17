@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./globals.css";
+import ThemeToggle from "@/components/ThemeToggle";
+import { themeScript } from "@/lib/themeScript";
 
 export const metadata: Metadata = {
   title: {
@@ -9,13 +11,19 @@ export const metadata: Metadata = {
   },
   description:
     "Learn to solve cryptic crossword clues with clear, word-by-word explanations drawn from a large corpus of published clues.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+  },
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-GB">
+    <html lang="en-GB" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="min-h-dvh">
         <header className="sticky top-0 z-40 border-b border-ink-200 bg-ink-50/85 backdrop-blur-md dark:border-ink-800 dark:bg-ink-950/85">
           <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
@@ -45,6 +53,9 @@ export default function RootLayout({
                 Practice
               </Link>
             </nav>
+            <div className="ml-auto">
+              <ThemeToggle />
+            </div>
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>

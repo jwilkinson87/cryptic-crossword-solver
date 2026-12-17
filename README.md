@@ -41,6 +41,10 @@ Prefer Docker? See [Running with Docker](#running-with-docker).
 | `/reference` | Reference cards for every wordplay device, with examples. |
 | `/solve` | Clue analyser: type a clue and its length and it pulls it apart — answers sharing a definition, anagrams, hidden strings, and candidate fodder for each part of the answer. |
 
+The site follows your operating system's light or dark preference, and the
+toggle in the top right pins it to whichever you prefer. Your choice is
+remembered on your own device.
+
 ## The corpus
 
 The scrapers currently cover three blogs, which between them publish the
