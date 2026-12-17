@@ -207,12 +207,25 @@ function Results({
       )}
 
       {synonyms.length > 0 && (
-        <section className="space-y-3">
-          <SectionHeading
-            title="Answers sharing a definition"
-            hint="Published crossword answers whose own definition matches the wording of your clue. This is usually where the definition sits."
-          />
-          {synonyms.map((s) => (
+        <details className="card group p-5">
+          <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            <SectionHeading
+              title="Answers sharing a definition"
+              hint="Published crossword answers whose own definition matches the wording of your clue. This is usually where the definition sits."
+            />
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-500">
+              <span className="chip font-mono">
+                {synonyms.length} definition{synonyms.length === 1 ? "" : "s"}
+              </span>
+              <span className="transition-transform group-open:rotate-90">
+                &rsaquo;
+              </span>
+              <span className="group-open:hidden">Show</span>
+              <span className="hidden group-open:inline">Hide</span>
+            </p>
+          </summary>
+          <div className="mt-4 space-y-3">
+            {synonyms.map((s) => (
             <div key={s.definition} className="card p-5">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <h3 className="font-serif text-lg font-semibold">
@@ -253,8 +266,9 @@ function Results({
                 </div>
               )}
             </div>
-          ))}
-        </section>
+            ))}
+          </div>
+        </details>
       )}
 
       {anagrams.length > 0 && (
