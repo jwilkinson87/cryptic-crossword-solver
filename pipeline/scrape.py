@@ -169,8 +169,8 @@ def store_page(
             INSERT INTO clues (
                 clue, answer, enumeration, definition, annotation,
                 clue_number, puzzle_name, puzzle_date, source, source_url,
-                wordplay, indicator, confidence
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                wordplay, indicator, confidence, cryptic_def
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 clue,
@@ -186,6 +186,7 @@ def store_page(
                 wordplay,
                 indicator,
                 analysis.confidence,
+                1 if analysis.cryptic_definition else 0,
             ),
         )
         clue_id = cur.lastrowid

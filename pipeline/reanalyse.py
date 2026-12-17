@@ -69,9 +69,15 @@ def reanalyse(db_path: Path = DEFAULT_DB, batch: int = 500) -> dict:
                     (clue_id, i, hl.start, hl.end, hl.text, hl.kind, hl.gloss),
                 )
             conn.execute(
-                "UPDATE clues SET wordplay = ?, indicator = ?, confidence = ? "
-                "WHERE id = ?",
-                (wordplay, indicator, analysis.confidence, clue_id),
+                "UPDATE clues SET wordplay = ?, indicator = ?, confidence = ?, "
+                "cryptic_def = ? WHERE id = ?",
+                (
+                    wordplay,
+                    indicator,
+                    analysis.confidence,
+                    1 if analysis.cryptic_definition else 0,
+                    clue_id,
+                ),
             )
             updated += 1
         conn.commit()

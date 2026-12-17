@@ -60,12 +60,25 @@ export default async function CluePage({
         <div className="mt-4 flex flex-wrap items-center gap-1.5">
           {uniqueKinds.length > 0 ? (
             uniqueKinds.map((k) => <DeviceChip key={k} kind={k} />)
+          ) : clue.cryptic_def ? (
+            <span className="text-xs text-ink-400">
+              No device — the definition is the wordplay
+            </span>
           ) : (
             <span className="text-xs text-ink-400">
               Device not detected automatically
             </span>
           )}
         </div>
+
+        {clue.cryptic_def ? (
+          <p className="mt-4 rounded-lg border border-ink-200 bg-ink-50 p-3 text-sm leading-relaxed text-ink-700 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-200">
+            <span className="font-semibold">This definition is a cryptic one.</span>{" "}
+            It is not a plain description of the answer &mdash; it is a pun that
+            only works when you read the answer as a whole. That is why it can
+            read oddly on its own.
+          </p>
+        ) : null}
 
         <ClueReveal
           answer={clue.answer}

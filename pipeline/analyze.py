@@ -241,6 +241,7 @@ class Analysis:
     highlights: list[Highlight] = field(default_factory=list)
     confidence: float = 0.0
     notes: list[str] = field(default_factory=list)
+    cryptic_definition: bool = False
 
     @property
     def device_kinds(self) -> list[str]:
@@ -567,6 +568,59 @@ def highlight_clue(
     return highlights
 
 
+# Setters name this construction themselves when they use it, in a handful of
+# ways. Looking for their words is far more reliable than guessing from the
+# shape of the definition.
+_CRYPTIC_DECL_RE = re.compile(
+    r"(?<![a-z])cryptic\s+(?:def(?:inition)?s?\b|hint\b)", re.IGNORECASE
+)
+
+# ...but they sometimes say the opposite, and "noncryptic definition" means
+# exactly what it sounds like.
+_CRYPTIC_DECL_NEGATED_RE = re.compile(
+    r"\b(?:non[\s-]?cryptic|not\s+a\s+cryptic|isn'?t\s+a\s+cryptic)\b",
+    re.IGNORECASE,
+)
+
+
+def is_cryptic_definition(
+    clue: str | None,
+    definition: str | None,
+    pieces: list[FodderPiece],
+    annotation: str | None = None,
+) -> bool:
+    """True when the setter has said the definition is a cryptic one.
+
+    Most setters give a plain gloss as the definition ("bore", "luxury
+    vehicle"). Some instead give a phrase that only makes sense if you read
+    the answer as a whole: "That's not down to solvers" for ACROSS, or
+    "Military show inking on skin" for TATTOO.
+
+    These read oddly on their own, which is why it is worth saying so
+    explicitly — otherwise a learner sees a nonsensical gloss and assumes
+    the site has mis-parsed the clue.
+
+    Detecting this from the shape of the definition alone turned out to be
+    unreliable: the same "negated gloss" pattern is used perfectly
+    plainly for INCONTESTABLE ("not in doubt") and FEW ("Not many"). So we
+    only flag it when the setter has used the term themselves, which is
+    unambiguous when it is there.
+    """
+    if not annotation:
+        return False
+
+    match = _CRYPTIC_DECL_RE.search(annotation)
+    if not match:
+        return False
+
+    # "noncryptic definition" and friends are the opposite of a declaration.
+    prefix = annotation[max(0, match.start() - 30) : match.start()]
+    if _CRYPTIC_DECL_NEGATED_RE.search(prefix):
+        return False
+
+    return True
+
+
 def detect_charade(annotation: str, pieces: list[FodderPiece]) -> bool:
     """True when the annotation reads as a list of parts joined together.
 
@@ -648,6 +702,18 @@ def analyse(
 
     devices = detect_devices(ann)
     pieces = extract_pieces(ann)
+
+    # Some setters give a definition that is a pun on the whole answer
+    # ("That's not down to solvers" for ACROSS) rather than a plain gloss.
+    # Worth flagging, because on its own it reads like nonsense.
+    result.cryptic_definition = is_cryptic_definition(
+        clue, definition, pieces, ann
+    )
+    if result.cryptic_definition:
+        result.notes.append(
+            "The definition is a cryptic one: it is a pun on the whole answer, "
+            "not a plain description of it."
+        )
 
     # A container/insertion is often signalled by the word "containing" or
     # "with" even without a classic indicator.

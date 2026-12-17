@@ -71,6 +71,9 @@ export interface ClueRow {
   wordplay: string | null;
   indicator: string | null;
   confidence: number;
+  /** True when the setter wrote a "cryptic definition" — a pun on the whole
+   *  answer rather than a plain gloss of it. */
+  cryptic_def: number;
 }
 
 export interface Highlight {

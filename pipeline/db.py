@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS clues (
     source_url    TEXT,
     wordplay      TEXT,            -- comma-separated device ids
     indicator     TEXT,
+    cryptic_def   INTEGER DEFAULT 0,  -- definition is a pun on the whole answer
     confidence    REAL DEFAULT 0,
     created_at    TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -120,9 +121,28 @@ def connect(db_path: str | Path = DEFAULT_DB) -> sqlite3.Connection:
     return conn
 
 
+# Columns added after the first release. A database built by an older version
+# will not have them, and CREATE TABLE IF NOT EXISTS will not add them either,
+# so they are applied separately.
+_ADDED_COLUMNS: tuple[tuple[str, str, str], ...] = (
+    ("clues", "cryptic_def", "INTEGER DEFAULT 0"),
+)
+
+
+def _apply_additions(conn: sqlite3.Connection) -> None:
+    """Add any columns that have been introduced since the table was created."""
+    for table, column, decl in _ADDED_COLUMNS:
+        existing = {
+            row["name"] for row in conn.execute(f"PRAGMA table_info({table})")
+        }
+        if column not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+
+
 def init_db(db_path: str | Path = DEFAULT_DB) -> sqlite3.Connection:
     conn = connect(db_path)
     conn.executescript(SCHEMA)
+    _apply_additions(conn)
     conn.commit()
     return conn
 
