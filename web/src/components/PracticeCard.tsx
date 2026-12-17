@@ -186,7 +186,8 @@ export function PracticeCard({ clue }: { clue: ClueDetail }) {
             ) : (
               <p className="mt-2 leading-relaxed">
                 There is no indicator word written in this clue. Setters often
-                leave it out and expect you to work it out from the wordplay.
+                leave it out and expect you to work it out from the wordplay
+                &mdash; so think about what the wording is doing to the answer.
               </p>
             )}
           </div>
@@ -198,12 +199,13 @@ export function PracticeCard({ clue }: { clue: ClueDetail }) {
               Second hint
             </p>
             <p className="mt-2 leading-relaxed">
-              It is a <span className="font-semibold">{deviceLabelFor(device.kind)}</span>
+              It is <span className="font-semibold">{deviceLabelFor(device.kind)}</span>
               {device.indicator ? (
                 <>
                   {" "}
-                  &mdash; the setter&rsquo;s word for it is{" "}
-                  <span className="font-semibold italic">{device.indicator}</span>
+                  &mdash; the setter called it{" "}
+                  <span className="font-semibold italic">{device.indicator}</span>{" "}
+                  in their notes
                 </>
               ) : null}
               .
@@ -336,10 +338,15 @@ export function PracticeCard({ clue }: { clue: ClueDetail }) {
 }
 
 /**
- * The device name, phrased so it reads naturally after "this one is a ...".
- * "Anagram" starts with a vowel and so needs an article; the rest do not.
+ * The device name with its article, so it reads naturally in a sentence:
+ * "an anagram", "a reversal", "a double definition".
+ *
+ * "Anagram" is the only device that starts with a vowel. The lesson names
+ * are capitalised ("Anagram"), so the check has to be on the lowercased
+ * form — otherwise "Anagram" would pass the vowel test twice over.
  */
 function deviceLabelFor(kind: string): string {
-  const label = deviceLabel(kind);
-  return /^[aeiou]/i.test(label) ? `n ${label.toLowerCase()}` : label.toLowerCase();
+  const label = deviceLabel(kind).toLowerCase();
+  const article = /^[aeiou]/.test(label) ? "an" : "a";
+  return `${article} ${label}`;
 }
