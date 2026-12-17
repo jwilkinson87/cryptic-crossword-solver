@@ -168,6 +168,38 @@ FIRST_LETTER_RE = re.compile(
 )
 LETTERS_RE = re.compile(r"\bletters?\s+(?P<letters>[A-Za-z]+)")
 
+# The setter has lifted a single letter out of a word and written it in
+# capitals. Two shapes occur:
+#
+#   "the initial letter of (… ) A ngrams"   — letter then the leftovers
+#   "B for the initial letter of 'blind'"     — the letter, then the word
+#
+# The surrounding words are what make this unambiguous; a bare "capital
+# letter then lowercase word" appears all over ordinary prose.
+_INITIAL_LETTER_WORD = r"[A-Za-z]+"
+_LETTER_LEAD = (
+    r"(?:initial|first|final|last)\s+letters?\s+of"
+    r"(?:[^()]*?\(\s*[^()]*?\s*\))?"
+    r"\s*(?P<lead_letter>[A-Z])\s+(?P<lead_word>[a-z]{2,})"
+)
+_LETTER_TRAIL = (
+    r"\b(?P<trail_letter>[A-Z])\s+(?:for|from)\s+the\s+"
+    r"(?:initial|first|final|last)\s+letters?\s+of\s+"
+    r"[‘'\u2018\u2019\u201c\u201d\"]?(?P<trail_word>[A-Za-z]+)"
+)
+INITIAL_LETTER_PIECE_RE = re.compile(f"(?:{_LETTER_LEAD})|(?:{_LETTER_TRAIL})")
+
+# Bare function words. When a fodder candidate trims down to one of
+# these on its own, it is the leftover tail of a connective run the
+# regex swallowed — "by the initial letter of" — rather than fodder.
+_BARE_CONNECTIVES = {
+    "of", "from", "by", "to", "in", "at", "on", "as", "into", "onto",
+    "for", "with", "and", "or", "but", "is", "it", "its", "the", "a",
+    "an", "that", "this", "these", "those", "then", "thus", "so",
+    "up", "down", "out", "over", "under", "before", "after", "from",
+    "from the", "by the", "of the",
+}
+
 # Definitions in the clue often appear at the start; the annotation often
 # says things like "(as we see it)" to explain them.
 GLOSS_PAREN_RE = re.compile(r"\(\s*([^()]{1,80}?)\s*\)")
@@ -293,8 +325,24 @@ def extract_pieces(annotation: str) -> list[FodderPiece]:
 
     for m in FODDER_RE.finditer(annotation):
         gloss = m.group("gloss").strip()
-        raw = _trim_instruction(m.group("fodder"))
+        candidate = m.group("fodder").strip()
+        # "by the initial letter of (… at first)" is a connective run, not
+        # fodder. If every word is an instruction word there is nothing left
+        # to trim, so drop the match entirely rather than reducing it to a
+        # stray "of".
+        raw = _trim_instruction(candidate)
         if not raw or len(raw) > 40:
+            continue
+        # "by the initial letter of (… )" trims down to a bare function
+        # word. That is the tail of a run the regex swallowed, not
+        # fodder, so drop it. Indicator words such as "anagram",
+        # "around" and "reversed" are also in INSTRUCTION_WORDS, but they
+        # are the setter's own vocabulary and must be kept.
+        if (
+            len(raw.split()) == 1
+            and raw.lower().strip("-–—:;,.") in _BARE_CONNECTIVES
+            and not raw.isupper()
+        ):
             continue
         letters = _letters_for(raw, gloss)
         pieces.append(
@@ -398,6 +446,27 @@ def extract_pieces(annotation: str) -> list[FodderPiece]:
                 text=piece,
                 gloss=None,
                 letters=piece.replace(" ", ""),
+                start=m.start(),
+                end=m.end(),
+            )
+        )
+
+    # "the initial letter of (… ) A ngrams" — the setter has taken the first
+    # letter of a word and shown it on its own. The word that follows the
+    # capital is the original, so the piece is that one letter.
+    for m in INITIAL_LETTER_PIECE_RE.finditer(annotation):
+        groups = m.groupdict()
+        letter = groups.get("lead_letter") or groups.get("trail_letter")
+        word = groups.get("lead_word") or groups.get("trail_word")
+        if not letter or not word:
+            continue
+        if any(p.start <= m.start() and m.end() <= p.end for p in pieces):
+            continue
+        pieces.append(
+            FodderPiece(
+                text=letter,
+                gloss=f"from {word}",
+                letters=letter,
                 start=m.start(),
                 end=m.end(),
             )
