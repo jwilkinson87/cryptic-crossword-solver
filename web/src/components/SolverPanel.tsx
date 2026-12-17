@@ -29,6 +29,23 @@ interface Props {
   } | null;
   /** How many distinct definitions the thesaurus knows about. */
   synonymCount: number;
+  /** Indicator vocabulary: device -> the phrases and words that signal it. */
+  indicatorIndex: {
+    devices: Record<
+      string,
+      {
+        label: string;
+        clues: number;
+        phrases: { phrase: string; uses: number; inClues?: number }[];
+        words: {
+          word: string;
+          count: number;
+          lift: number;
+          tier: "strong" | "weak";
+        }[];
+      }
+    >;
+  } | null;
 }
 
 const EXAMPLES = [
@@ -43,6 +60,7 @@ export function SolverPanel({
   wordCount,
   synonymIndex,
   synonymCount,
+  indicatorIndex,
 }: Props) {
   const [clue, setClue] = useState("");
   const [enumeration, setEnumeration] = useState("");
@@ -73,8 +91,17 @@ export function SolverPanel({
       corpusCounts: counts,
       anagramIndex,
       synonymIndex,
+      indicatorIndex,
     });
-  }, [clue, enumeration, byLength, counts, anagramIndex, synonymIndex]);
+  }, [
+    clue,
+    enumeration,
+    byLength,
+    counts,
+    anagramIndex,
+    synonymIndex,
+    indicatorIndex,
+  ]);
 
   return (
     <div className="space-y-6">
@@ -162,6 +189,7 @@ export function SolverPanel({
           analysis={analysis}
           wordCount={wordCount}
           synonymCount={synonymCount}
+          indicatorIndex={indicatorIndex}
         />
       )}
     </div>
@@ -172,10 +200,27 @@ function Results({
   analysis,
   wordCount,
   synonymCount,
+  indicatorIndex,
 }: {
   analysis: Analysis;
   wordCount: number;
   synonymCount: number;
+  indicatorIndex: {
+    devices: Record<
+      string,
+      {
+        label: string;
+        clues: number;
+        phrases: { phrase: string; uses: number; inClues?: number }[];
+        words: {
+          word: string;
+          count: number;
+          lift: number;
+          tier: "strong" | "weak";
+        }[];
+      }
+    >;
+  } | null;
 }) {
   const {
     groups,
@@ -186,6 +231,7 @@ function Results({
     wholeAnswers,
     synonyms,
     synonymWords,
+    indicatorHints,
   } = analysis;
 
   const nothing =
@@ -194,7 +240,8 @@ function Results({
     groupSuggestions.length === 0 &&
     wholeAnswers.length === 0 &&
     synonyms.length === 0 &&
-    synonymWords.length === 0;
+    synonymWords.length === 0 &&
+    indicatorHints.length === 0;
 
   return (
     <div className="space-y-5">
@@ -214,6 +261,168 @@ function Results({
             ))}
           </ul>
         </section>
+      )}
+
+      {(indicatorHints.length > 0 || indicatorIndex) && (
+        <details className="card group p-5">
+          <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            <SectionHeading
+              title="Potential indicators"
+              hint="The words setters use to signal how an answer is built. Anything in your clue that matches is listed first."
+            />
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="chip text-[11px]">
+                {indicatorHints.length > 0
+                  ? `${indicatorHints.length} in your clue`
+                  : "reference"}
+              </span>
+              <span className="transition-transform group-open:rotate-90">&rsaquo;</span>
+            </div>
+          </summary>
+
+          {indicatorHints.length > 0 && (
+            <div className="mt-3">
+              <p className="text-xs font-medium tracking-wide text-ink-500 uppercase">
+                In your clue
+              </p>
+              <ul className="mt-1.5 space-y-1.5">
+                {indicatorHints.map((h) => (
+                  <li
+                    key={`${h.device}:${h.word}:${h.confidence}`}
+                    className="flex flex-wrap items-baseline gap-x-2 gap-y-1"
+                  >
+                    <span className={`chip dev-chip dev-${h.device} text-[11px]`}>
+                      {h.label}
+                    </span>
+                    <span className="font-mono font-semibold">{h.word}</span>
+                    <span className="text-sm text-ink-500">
+                      {h.confidence === "phrase"
+                        ? "a phrase setters use for this device"
+                        : h.confidence === "strong"
+                          ? "a common word in clues like this"
+                          : "sometimes used in clues like this"}
+                    </span>
+                    <span className="chip text-[11px]">
+                      {h.uses.toLocaleString()} clue{h.uses === 1 ? "" : "s"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {indicatorIndex && (
+            <div className="mt-5">
+              <p className="text-xs font-medium tracking-wide text-ink-500 uppercase">
+                The vocabulary setters use
+              </p>
+              <p className="mt-1 text-sm text-ink-500">
+                Most indicators never appear in the clue itself — the setter
+                names the device in their notes instead. This is the full
+                list, so you can learn to spot them yourself.
+              </p>
+              <div className="mt-3 space-y-2">
+                {Object.entries(indicatorIndex.devices).map(([device, info]) => {
+                  const realPhrases = info.phrases.filter(
+                    (p) => (p.inClues ?? 0) > 0,
+                  );
+                  const labelPhrases = info.phrases.filter(
+                    (p) => (p.inClues ?? 0) === 0,
+                  );
+                  const hasVocabulary =
+                    realPhrases.length > 0 ||
+                    labelPhrases.length > 0 ||
+                    info.words.length > 0;
+                  return (
+                    <details key={device} className="group/dev rounded-lg border border-ink-100 dark:border-ink-800">
+                      <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-2 p-3 [&::-webkit-details-marker]:hidden">
+                        <span className={`chip dev-chip dev-${device} text-[11px]`}>
+                          {info.label}
+                        </span>
+                        <span className="text-xs text-ink-500">
+                          {info.clues.toLocaleString()} clue
+                          {info.clues === 1 ? "" : "s"} in the corpus
+                        </span>
+                        {!hasVocabulary && (
+                          <span className="text-xs text-ink-500">
+                            — no indicator; the clue reads as two definitions
+                            side by side
+                          </span>
+                        )}
+                        {hasVocabulary && (
+                          <span className="transition-transform group-open/dev:rotate-90">
+                            &rsaquo;
+                          </span>
+                        )}
+                      </summary>
+                      {hasVocabulary && (
+                        <div className="px-3 pb-3">
+                          {realPhrases.length > 0 && (
+                            <>
+                              <p className="text-xs text-ink-500">
+                                Words setters use:
+                              </p>
+                              <ul className="mt-1 flex flex-wrap gap-1.5">
+                                {realPhrases.map((p) => (
+                                  <li key={p.phrase}>
+                                    <span
+                                      className="chip font-mono text-[11px]"
+                                      title={`used by ${p.uses} setters for this device`}
+                                    >
+                                      {p.phrase}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </>
+                          )}
+                          {labelPhrases.length > 0 && (
+                            <>
+                              <p className="mt-2 text-xs text-ink-500">
+                                Setter&apos;s words for it:
+                              </p>
+                              <ul className="mt-1 flex flex-wrap gap-1.5 opacity-60">
+                                {labelPhrases.map((p) => (
+                                  <li key={p.phrase}>
+                                    <span
+                                      className="chip font-mono text-[11px]"
+                                      title={`how setters usually name this device in their notes`}
+                                    >
+                                      {p.phrase}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </>
+                          )}
+                          {info.words.length > 0 && (
+                            <>
+                              <p className="mt-2 text-xs text-ink-500">
+                                Words that often hint at this:
+                              </p>
+                              <ul className="mt-1 flex flex-wrap gap-1.5">
+                                {info.words.slice(0, 18).map((w) => (
+                                  <li key={w.word}>
+                                    <span
+                                      className="chip font-mono text-[11px]"
+                                      title={`appears in ${w.count} clues using this device (${w.lift}x more often than chance)`}
+                                    >
+                                      {w.word}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </details>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </details>
       )}
 
       {synonymWords.length > 0 && (

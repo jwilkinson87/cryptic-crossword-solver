@@ -1,5 +1,6 @@
 import { getWordList } from "@/lib/wordlist";
 import { getSynonymIndex } from "@/lib/synonyms";
+import { getIndicatorIndex } from "@/lib/indicators";
 import { answerWordCounts } from "@/lib/db";
 import { SolverPanel } from "@/components/SolverPanel";
 
@@ -9,6 +10,7 @@ export default async function SolvePage() {
   const wordList = getWordList();
   const corpusCounts = answerWordCounts();
   const synonyms = getSynonymIndex();
+  const indicators = getIndicatorIndex();
 
   return (
     <div className="space-y-6">
@@ -19,8 +21,9 @@ export default async function SolvePage() {
         <p className="max-w-2xl text-ink-600 dark:text-ink-300">
           Type a clue and its length, and this will pull it apart: anagrams
           hiding in the wording, words that could supply each part of the
-          answer, strings that might be hiding inside the clue, and published
-          answers whose own definition matches what you have typed.
+          answer, strings that might be hiding inside the clue, published
+          answers whose own definition matches what you have typed, and
+          words that setters often use to signal which device to use.
         </p>
       </section>
 
@@ -40,6 +43,7 @@ export default async function SolvePage() {
             : null
         }
         synonymCount={synonyms?.counts.definitions ?? 0}
+        indicatorIndex={indicators ? { devices: indicators.devices } : null}
       />
     </div>
   );

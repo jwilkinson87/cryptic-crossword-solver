@@ -22,6 +22,13 @@ if (fs.existsSync("data/synonyms.json")) {
   };
 }
 
+// The indicator vocabulary, if it has been built.
+let ind = null;
+if (fs.existsSync("data/indicators.json")) {
+  const raw = JSON.parse(fs.readFileSync("data/indicators.json", "utf8"));
+  ind = { devices: raw.devices };
+}
+
 // Mirror what the web app feeds the solver: how often each word is used as a
 // published crossword answer.
 const db = new Database("data/clues.db", { readonly: true });
@@ -54,6 +61,7 @@ for (const t of tests) {
     corpusCounts: counts,
     anagramIndex: idx,
     synonymIndex: syn,
+    indicatorIndex: ind,
   });
   console.log("=".repeat(62));
   console.log(t.clue, "=>", t.enum);
@@ -97,6 +105,13 @@ for (const t of tests) {
         (s) =>
           `${s.definition} -> ${s.answers.slice(0, 8).join(", ")}${s.fits.length ? ` [fits ${s.fits.join("/")}]` : ""}`,
       )
+      .join(" | ") || "(none)",
+  );
+  console.log(
+    "indicators  :",
+    a.indicatorHints
+      .slice(0, 8)
+      .map((h) => `${h.label} via "${h.word}" (${h.confidence}, ${h.uses} clues)`)
       .join(" | ") || "(none)",
   );
   console.log(

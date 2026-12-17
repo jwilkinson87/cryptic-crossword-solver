@@ -87,6 +87,34 @@ export type SynonymWord = {
   quality: number;
 };
 
+/**
+ * A device that a word in the clue might be pointing at.
+ */
+export type IndicatorHint = {
+  /** The device id, e.g. "anagram". */
+  device: string;
+  /** The device's display name, e.g. "Anagram". */
+  label: string;
+  /** How many corpus clues use this device. */
+  clues: number;
+  /**
+   * The indicator phrase found in the clue, e.g. "around". Null when the
+   * match came from a statistical word rather than a known phrase.
+   */
+  phrase: string | null;
+  /** The clue word that triggered the hint. */
+  word: string;
+  /**
+   * How sure we are:
+   * - "phrase" - the word is a known indicator phrase for this device.
+   * - "strong" - the word is a high-confidence statistical indicator.
+   * - "weak"   - the word is a possible indicator; worth a glance only.
+   */
+  confidence: "phrase" | "strong" | "weak";
+  /** How many corpus clues use this phrase or word. */
+  uses: number;
+};
+
 export type Analysis = {
   clue: string;
   enumeration: string;
@@ -102,6 +130,8 @@ export type Analysis = {
   synonyms: SynonymHit[];
   /** Per-word synonyms: "party" -> every answer clued as some flavour of party. */
   synonymWords: SynonymWord[];
+  /** Devices that words in the clue might be indicating. */
+  indicatorHints: IndicatorHint[];
 };
 
 /** Parse an enumeration such as "3-4,7" or "5,5" into groups. */
@@ -233,6 +263,21 @@ export type SolverInput = {
      * 1 = the word merely appears in the phrase, 0 = not at all.
      */
     quality?: Record<string, Record<string, number>>;
+  } | null;
+  /**
+   * Optional indicator vocabulary: device -> the indicator phrases setters
+   * use and the words that statistically point at the device.
+   */
+  indicatorIndex?: {
+    devices: Record<
+      string,
+      {
+        label: string;
+        clues: number;
+        phrases: { phrase: string; uses: number; inClues?: number }[];
+        words: { word: string; count: number; lift: number; tier: "strong" | "weak" }[];
+      }
+    >;
   } | null;
 };
 
@@ -552,6 +597,85 @@ function corpusFrequency(answer: string): number {
   );
 }
 
+/**
+ * Find the devices that words in the clue might be indicating.
+ *
+ * We look for two things.
+ *
+ * A **known indicator phrase** is a phrase setters use to name a device
+ * ("around" for a container, "minus" for a deletion). These come straight
+ * from the corpus annotations, so they are the most trustworthy thing we
+ * can show, and a multi-word phrase is matched as a unit.
+ *
+ * A **statistical indicator** is a word that appears far more often in
+ * clues using a device than in the corpus at large ("terribly" for
+ * anagrams). These are weaker, so we keep two tiers: the strong ones are
+ * shown as a general nudge towards the device, and the weak ones are only
+ * shown when the word is actually present in the clue, where the evidence
+ * is far stronger than the aggregate.
+ */
+export function findIndicatorHints(
+  body: string,
+  index: NonNullable<SolverInput["indicatorIndex"]> | null,
+): IndicatorHint[] {
+  if (!index) return [];
+
+  const hints: IndicatorHint[] = [];
+  const lower = body.toLowerCase();
+  const clueWords = lower.split(/[^a-z]+/).filter(Boolean);
+
+  for (const [device, info] of Object.entries(index.devices)) {
+    // 1. Known indicator phrases. Multi-word phrases must appear as a
+    //    unit; single words just need to be one of the clue's words.
+    for (const { phrase, uses } of info.phrases) {
+      const needle = phrase.toLowerCase();
+      let found = false;
+      if (needle.includes(" ")) {
+        found = new RegExp(`\\b${needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(lower);
+      } else {
+        found = clueWords.includes(needle);
+      }
+      if (!found) continue;
+      hints.push({
+        device,
+        label: info.label,
+        clues: info.clues,
+        phrase,
+        word: needle,
+        confidence: "phrase",
+        uses,
+      });
+    }
+
+    // 2. Statistical indicator words.
+    for (const { word, count, tier } of info.words) {
+      if (!clueWords.includes(word)) continue;
+      hints.push({
+        device,
+        label: info.label,
+        clues: info.clues,
+        phrase: null,
+        word,
+        confidence: tier,
+        uses: count,
+      });
+    }
+  }
+
+  // Strong indicators first, then known phrases, then weak ones.
+  const rank: Record<IndicatorHint["confidence"], number> = {
+    phrase: 0,
+    strong: 1,
+    weak: 2,
+  };
+  return hints.sort(
+    (a, b) =>
+      rank[a.confidence] - rank[b.confidence] ||
+      b.uses - a.uses ||
+      a.label.localeCompare(b.label),
+  );
+}
+
 /** Run the analysis. */
 export function analyse(input: SolverInput): Analysis {
   const { clue, enumeration, byLength } = input;
@@ -703,5 +827,6 @@ export function analyse(input: SolverInput): Analysis {
       .map((w) => ({ word: w.word, length: w.length })),
     synonyms: findSynonyms(body, groups, input.synonymIndex ?? null),
     synonymWords: findSynonymWords(body, groups, input.synonymIndex ?? null),
+    indicatorHints: findIndicatorHints(body, input.indicatorIndex ?? null),
   };
 }

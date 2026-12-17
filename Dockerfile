@@ -23,6 +23,7 @@ COPY web/ ./
 RUN mkdir -p /app/data && touch /app/data/clues.db \
  && printf '{}' > /app/data/wordlist.json \
  && printf '{}' > /app/data/synonyms.json \
+ && printf '{}' > /app/data/indicators.json \
  && npm run build \
  && rm -rf /app/data
 
