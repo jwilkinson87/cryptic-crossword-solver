@@ -29,6 +29,12 @@ export interface SynonymIndex {
   definitions: Record<string, string[]>;
   /** Word inside a definition -> the definitions that contain it. */
   byWord: Record<string, string[]>;
+  /**
+   * Word -> letter count -> every published answer clued with a definition
+   * mentioning that word. Unlike `byWord` this keeps the answers that only
+   * ever appeared against a longer phrase, so the short ones show up too.
+   */
+  byWordAnswers?: Record<string, Record<string, string[]>>;
   /** A couple of real clues per definition, to show what it looks like. */
   examples: Record<string, [string, string][]>;
 }

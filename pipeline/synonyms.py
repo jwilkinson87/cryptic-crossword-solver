@@ -102,6 +102,17 @@ def build(csv_path: Path = CSV_PATH, out_path: Path = OUT_PATH) -> dict:
     # single answer tells the solver nothing they did not already have.
     multi = {d: sorted(a) for d, a in groups.items() if len(a) > 1}
 
+    # But a single-answer definition is still worth indexing for the
+    # per-word view. Crossbar shows "party (2) DO UN" -- two-letter answers
+    # that only ever appeared against a phrase such as "a wild party". Those
+    # live in one-answer definitions, so we keep a second index that holds
+    # every answer for any definition mentioning the word, no matter how
+    # many answers the definition itself has.
+    word_answers: dict[str, set[str]] = defaultdict(set)
+    for definition, answers in groups.items():
+        for word in _index_words(definition):
+            word_answers[word].update(answers)
+
     # Index by the words inside each definition.
     by_word: dict[str, list[str]] = defaultdict(list)
     for definition in multi:
@@ -121,6 +132,19 @@ def build(csv_path: Path = CSV_PATH, out_path: Path = OUT_PATH) -> dict:
         for word, defs in sorted(by_word.items())
     }
 
+    # Every answer for every definition mentioning the word, grouped by
+    # length. This is what the per-word "synonyms" view shows.
+    by_word_answers: dict[str, dict[str, list[str]]] = {}
+    for word, answers in word_answers.items():
+        buckets: dict[int, list[str]] = defaultdict(list)
+        for answer in answers:
+            length = len(answer.replace("_", ""))
+            if length:
+                buckets[length].append(answer)
+        by_word_answers[word] = {
+            str(length): sorted(buckets[length]) for length in sorted(buckets)
+        }
+
     payload = {
         "version": 1,
         "source": "jeggers/crosswords (ODbL-1.0)",
@@ -130,11 +154,16 @@ def build(csv_path: Path = CSV_PATH, out_path: Path = OUT_PATH) -> dict:
             "definitions_multi_answer": len(multi),
             "answers": len({a for answers in multi.values() for a in answers}),
             "index_words": len(word_index),
+            "word_answer_index": len(by_word_answers),
         },
         # definition -> answers
         "definitions": multi,
         # word -> definitions, best first
         "byWord": word_index,
+        # word -> letter count -> every published answer clued with a
+        # definition mentioning that word. This includes the short answers
+        # that only ever appeared against a longer phrase.
+        "byWordAnswers": by_word_answers,
         # a few clues per definition, to give the UI something to show
         "examples": {
             d: examples.get(d, [])[:3]
@@ -159,10 +188,13 @@ def main() -> None:
     print(f"  distinct answers     : {counts['answers']:,}")
     print(f"  indexed words        : {counts['index_words']:,}")
     payload = json.loads(OUT_PATH.read_text(encoding="utf-8"))
-    for word in ("girl", "city", "woman", "fast", "small"):
+    for word in ("girl", "city", "woman", "fast", "small", "party"):
         defs = payload["byWord"].get(word, [])
         total = sum(len(payload["definitions"][d]) for d in defs[:20])
+        lengths = payload["byWordAnswers"].get(word, {})
+        counts = {k: len(v) for k, v in lengths.items()}
         print(f"  '{word}': {len(defs)} definitions, {total} answers")
+        print(f"      by length: {counts}")
 
 
 if __name__ == "__main__":

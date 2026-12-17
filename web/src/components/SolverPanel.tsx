@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import {
   analyse,
   buildAnagramIndex,
+  MAX_SYNONYM_PER_LENGTH,
   parseEnumeration,
   setCorpusFrequencies,
   type Analysis,
@@ -18,6 +19,7 @@ interface Props {
     byWord: Record<string, string[]>;
     definitions: Record<string, string[]>;
     examples?: Record<string, [string, string][]>;
+    byWordAnswers?: Record<string, Record<string, string[]>>;
   } | null;
   /** How many distinct definitions the thesaurus knows about. */
   synonymCount: number;
@@ -177,6 +179,7 @@ function Results({
     groupSuggestions,
     wholeAnswers,
     synonyms,
+    synonymWords,
   } = analysis;
 
   const nothing =
@@ -184,7 +187,8 @@ function Results({
     hidden.length === 0 &&
     groupSuggestions.length === 0 &&
     wholeAnswers.length === 0 &&
-    synonyms.length === 0;
+    synonyms.length === 0 &&
+    synonymWords.length === 0;
 
   return (
     <div className="space-y-5">
@@ -203,6 +207,51 @@ function Results({
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {synonymWords.length > 0 && (
+        <section className="space-y-3">
+          <SectionHeading
+            title="Synonyms for each word"
+            hint="Every published answer whose own definition mentions that word of your clue, grouped by length. This is usually where the definition sits."
+          />
+          {synonymWords.map((s) => (
+            <details key={s.word} className="card group p-5">
+              <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <h3 className="font-serif text-lg font-semibold">{s.word}</h3>
+                  <span className="text-xs text-ink-500">
+                    {s.byLength.reduce((n, b) => n + b.answers.length, 0)} answers
+                  </span>
+                  <span className="transition-transform group-open:rotate-90">
+                    &rsaquo;
+                  </span>
+                </div>
+              </summary>
+              <div className="mt-3 space-y-3">
+                {s.byLength.map((bucket) => (
+                  <div key={bucket.length}>
+                    <p className="text-xs font-medium tracking-wide text-ink-500 uppercase">
+                      {bucket.length} letter{bucket.length === 1 ? "" : "s"}
+                    </p>
+                    <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                      {bucket.answers.slice(0, MAX_SYNONYM_PER_LENGTH).map((a) => (
+                        <li key={a}>
+                          <span className="chip font-mono">{a}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {bucket.answers.length > MAX_SYNONYM_PER_LENGTH && (
+                      <p className="mt-1 text-xs text-ink-400">
+                        and {bucket.answers.length - MAX_SYNONYM_PER_LENGTH} more
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </details>
+          ))}
         </section>
       )}
 

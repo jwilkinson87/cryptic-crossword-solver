@@ -67,6 +67,20 @@ export type SynonymHit = {
   examples: { clue: string; answer: string }[];
 };
 
+/**
+ * A word from the clue, and the published answers whose own definition
+ * contains that word. This is the Crossbar "possible wordplay elements"
+ * shape: one row per clue word, answers grouped by length.
+ */
+export type SynonymWord = {
+  /** The clue word, as typed. */
+  word: string;
+  /** The definitions that contain this word. */
+  definitions: SynonymHit[];
+  /** Every answer for these definitions, grouped by letter count. */
+  byLength: { length: number; answers: string[] }[];
+};
+
 export type Analysis = {
   clue: string;
   enumeration: string;
@@ -80,6 +94,8 @@ export type Analysis = {
   wholeAnswers: { word: string; length: number }[];
   /** Answer groups that share a definition with the clue's wording. */
   synonyms: SynonymHit[];
+  /** Per-word synonyms: "party" -> every answer clued as some flavour of party. */
+  synonymWords: SynonymWord[];
 };
 
 /** Parse an enumeration such as "3-4,7" or "5,5" into groups. */
@@ -204,12 +220,19 @@ export type SolverInput = {
     byWord: Record<string, string[]>;
     definitions: Record<string, string[]>;
     examples?: Record<string, [string, string][]>;
+    byWordAnswers?: Record<string, Record<string, string[]>>;
   } | null;
 };
 
 const MAX_SUGGESTIONS = 25;
 const MAX_SYNONYM_GROUPS = 12;
 const MAX_SYNONYM_ANSWERS = 60;
+/** How many length buckets to show per clue word. */
+const MAX_SYNONYM_LENGTHS = 8;
+/** How many answers to show in each length bucket. */
+export const MAX_SYNONYM_PER_LENGTH = 24;
+/** How many clue words to show synonyms for. */
+const MAX_SYNONYM_WORDS = 8;
 
 /** Words that never make a useful definition key on their own. */
 const SYNONYM_STOPWORDS = new Set([
@@ -264,57 +287,193 @@ export function findSynonyms(
     const answers = index.definitions[definition];
     if (!answers || answers.length < 2) continue;
 
-    // Which of the enumeration groups do these answers fit?
-    const fits: string[] = [];
-    let matching = 0;
-    for (const group of groups) {
-      const count = answers.filter((a) =>
-        group.lengths.includes(a.replace(/_/g, "").length)
-      ).length;
-      if (count > 0) {
-        fits.push(group.label);
-        matching += count;
-      }
-    }
-
-    // Sort the answers so the ones that fit the enumeration come first,
-    // then the ones that are most common in the corpus.
-    const fittingLengths = new Set<number>();
-    for (const group of groups) {
-      if (fits.includes(group.label)) {
-        for (const length of group.lengths) fittingLengths.add(length);
-      }
-    }
-    const ordered = [...answers].sort((a, b) => {
-      const la = a.replace(/_/g, "").length;
-      const lb = b.replace(/_/g, "").length;
-      const af = fittingLengths.has(la);
-      const bf = fittingLengths.has(lb);
-      if (af !== bf) return af ? -1 : 1;
-      const ca = corpusFrequency(a);
-      const cb = corpusFrequency(b);
-      if (cb !== ca) return cb - ca;
-      return a.length - b.length;
-    });
-
-    const examples = (index.examples?.[definition] ?? []).map(([clue, answer]) => ({
-      clue,
-      answer,
-    }));
-
-    results.push({
-      definition,
-      answers: ordered.slice(0, MAX_SYNONYM_ANSWERS),
-      matching,
-      fits,
-      examples,
-    });
+    const hit = buildSynonymHit(definition, answers, groups, index);
+    results.push(hit);
     if (results.length >= MAX_SYNONYM_GROUPS) break;
   }
 
   // Best first: most answers that fit, then most answers overall.
   results.sort((a, b) => b.matching - a.matching || b.answers.length - a.answers.length);
   return results;
+}
+
+/**
+ * Group the answers of one definition by letter count, so the solver can
+ * see at a glance which ones could fill each slot of the enumeration.
+ */
+/**
+ * The Crossbar shape: one row per word of the clue, showing the published
+ * answers whose own definition mentions that word, split by length.
+ *
+ * This is deliberately different from `findSynonyms`, which ranks whole
+ * definitions. Here the solver is asking "what does 'party' mean?", and the
+ * answer is every crossword answer that has been clued as some flavour of
+ * party — including short ones that only appeared against a phrase such as
+ * "a wild party".
+ */
+export function findSynonymWords(
+  body: string,
+  groups: Group[],
+  index: SolverInput["synonymIndex"]
+): SynonymWord[] {
+  if (!index || !index.byWord) return [];
+
+  const words = body
+    .split(/[^A-Za-z]+/)
+    .filter(Boolean)
+    .map((w) => w.toLowerCase());
+
+  // Keep the first occurrence of each word, in the order they appear.
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+  for (const word of words) {
+    if (word.length < 3 || SYNONYM_STOPWORDS.has(word)) continue;
+    if (seen.has(word)) continue;
+    seen.add(word);
+    ordered.push(word);
+  }
+
+  const out: SynonymWord[] = [];
+  for (const word of ordered) {
+    if (out.length >= MAX_SYNONYM_WORDS) break;
+    const defs = index.byWord[word];
+    if (!defs || !defs.length) continue;
+
+    // The definition groups behind this word, best first.
+    const hits: SynonymHit[] = [];
+    for (const definition of defs) {
+      const answers = index.definitions[definition];
+      if (!answers || answers.length < 2) continue;
+      hits.push(buildSynonymHit(definition, answers, groups, index));
+    }
+    hits.sort((a, b) => {
+      const ax = a.definition === word ? 0 : 1;
+      const bx = b.definition === word ? 0 : 1;
+      if (ax !== bx) return ax - bx;
+      return (
+        a.definition.length - b.definition.length ||
+        b.answers.length - a.answers.length
+      );
+    });
+
+    // Every answer for this word, by length. This index keeps the answers
+    // that only ever appeared against a longer phrase, so two and three
+    // letter answers survive.
+    const byLength = buildByLength(word, index, groups);
+
+    out.push({ word, definitions: hits, byLength });
+  }
+
+  return out;
+}
+
+/**
+ * The answers for one word, grouped by letter count and ordered so the ones
+ * that fit the enumeration come first.
+ */
+function buildByLength(
+  word: string,
+  index: NonNullable<SolverInput["synonymIndex"]>,
+  groups: Group[]
+): { length: number; answers: string[] }[] {
+  const table = index.byWordAnswers?.[word];
+
+  // Fall back to the definition groups if the wider index is missing.
+  const buckets = new Map<number, string[]>();
+  if (table) {
+    for (const [length, answers] of Object.entries(table)) {
+      const n = parseInt(length, 10);
+      if (!Number.isFinite(n) || !n) continue;
+      buckets.set(n, [...answers]);
+    }
+  } else {
+    for (const definition of index.byWord[word] ?? []) {
+      for (const answer of index.definitions[definition] ?? []) {
+        const n = answer.replace(/_/g, "").length;
+        if (!n) continue;
+        const list = buckets.get(n);
+        if (list) list.push(answer);
+        else buckets.set(n, [answer]);
+      }
+    }
+  }
+
+  // Which lengths could fill the enumeration we were given?
+  const wanted = new Set<number>();
+  for (const group of groups) {
+    for (const length of group.lengths) wanted.add(length);
+  }
+
+  return [...buckets.entries()]
+    .sort((a, b) => {
+      // Lengths that fit the enumeration come first.
+      const aw = wanted.has(a[0]) ? 0 : 1;
+      const bw = wanted.has(b[0]) ? 0 : 1;
+      if (aw !== bw) return aw - bw;
+      // Then the shorter answers, which are far more likely to be the
+      // fodder for a cryptic clue than a nineteen-letter answer.
+      return a[0] - b[0];
+    })
+    .slice(0, MAX_SYNONYM_LENGTHS)
+    .map(([length, answers]) => ({
+      length,
+      answers: [...answers].sort(
+        (a, b) => corpusFrequency(b) - corpusFrequency(a) || a.length - b.length
+      ),
+    }));
+}
+
+/** Build one definition group, working out which enumeration groups it fits. */
+function buildSynonymHit(
+  definition: string,
+  answers: string[],
+  groups: Group[],
+  index: NonNullable<SolverInput["synonymIndex"]>
+): SynonymHit {
+  const fits: string[] = [];
+  let matching = 0;
+  for (const group of groups) {
+    const count = answers.filter((a) =>
+      group.lengths.includes(a.replace(/_/g, "").length)
+    ).length;
+    if (count > 0) {
+      fits.push(group.label);
+      matching += count;
+    }
+  }
+
+  // Sort the answers so the ones that fit the enumeration come first,
+  // then the ones that are most common in the corpus.
+  const fittingLengths = new Set<number>();
+  for (const group of groups) {
+    if (fits.includes(group.label)) {
+      for (const length of group.lengths) fittingLengths.add(length);
+    }
+  }
+  const ordered = [...answers].sort((a, b) => {
+    const la = a.replace(/_/g, "").length;
+    const lb = b.replace(/_/g, "").length;
+    const af = fittingLengths.has(la);
+    const bf = fittingLengths.has(lb);
+    if (af !== bf) return af ? -1 : 1;
+    const ca = corpusFrequency(a);
+    const cb = corpusFrequency(b);
+    if (cb !== ca) return cb - ca;
+    return a.length - b.length;
+  });
+
+  const examples = (index.examples?.[definition] ?? []).map(([clue, answer]) => ({
+    clue,
+    answer,
+  }));
+
+  return {
+    definition,
+    answers: ordered.slice(0, MAX_SYNONYM_ANSWERS),
+    matching,
+    fits,
+    examples,
+  };
 }
 
 /** A module-level cache so the corpus frequency lookup stays cheap. */
@@ -482,5 +641,6 @@ export function analyse(input: SolverInput): Analysis {
       .filter((w) => w.length >= 3 && (corpusCounts.get(w.word) ?? 0) > 0)
       .map((w) => ({ word: w.word, length: w.length })),
     synonyms: findSynonyms(body, groups, input.synonymIndex ?? null),
+    synonymWords: findSynonymWords(body, groups, input.synonymIndex ?? null),
   };
 }
