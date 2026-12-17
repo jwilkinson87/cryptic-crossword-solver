@@ -252,11 +252,11 @@ const MAX_SYNONYM_WORDS = 8;
  * 2 = the word heads the phrase ("another city", "a girl")
  * 1 = the word merely appears somewhere in the phrase
  *
- * Level 1 is where the noise lives: the dataset records the setter's
- * underlined span as the "definition", so "citizen of another country" makes
- * "another" look like a synonym of ISRAELI when it is really a word that
- * happens to sit inside the phrase. Level 2 keeps the useful matches
- * ("another city") without the grammatical filler.
+ * The thesaurus builder already applies a stricter test of its own (the
+ * word must carry the gloss, and the gloss must be shared by several
+ * answers or short enough that the word cannot be incidental), so by the
+ * time a definition reaches us it is trustworthy. This floor is a safety
+ * net that keeps the ranking sensible if a looser index is ever supplied.
  */
 const MIN_SYNONYM_QUALITY = 2;
 

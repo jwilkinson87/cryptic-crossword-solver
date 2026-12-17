@@ -134,6 +134,41 @@ def _definition_quality(definition: str, word: str) -> int:
     return 0
 
 
+def _content_words(definition: str) -> list[str]:
+    """The meaningful words of a definition, with determiners stripped."""
+    return [w for w in _tokens(definition) if w not in _DETERMINERS]
+
+
+def _is_indexed_match(definition: str, word: str, answer_count: int) -> bool:
+    """Should `word` be offered as a synonym for the answers of `definition`?
+
+    Two things have to be true.
+
+    First, the word must *carry* the definition -- it must be the whole
+    definition or head the phrase.  A word that merely appears somewhere in
+    the middle is not the meaning:
+
+        "one often finishing second"   -> the head is "second", not "finishing"
+        "finishing on the road"         -> the head is "road"
+
+    Second, the gloss must be convincing.  A definition shared by several
+    answers ("girl" -> 246 names, "city" -> 320 cities) is a real category
+    gloss and is always trusted.  A definition with a single answer is only
+    trusted when it is short, because a long gloss can easily be about
+    something else entirely while merely mentioning the word:
+
+        "stops before finishing"        -> about stopping, not finishing
+        "competitor finishing in the lowest place" -> about the competitor
+
+    Returns True when the pair should be indexed.
+    """
+    if _definition_quality(definition, word) < 2:
+        return False
+    if answer_count >= 2:
+        return True
+    return len(_content_words(definition)) <= 3
+
+
 def _clean_definition(text: str) -> str:
     """Normalise a definition into a tidy lookup key.
 
@@ -213,19 +248,38 @@ def build(csv_path: Path = CSV_PATH, out_path: Path = OUT_PATH) -> dict:
     # expresses the definition, so the UI can put "girl" (the definition
     # *is* "girl") above "citizen of another country" (which merely mentions
     # "another").
+    #
+    # The per-word index is gated on _is_indexed_match().  Without the gate
+    # an answer is filed under every word that happens to appear anywhere in
+    # its definition, which produces nonsense:
+    #
+    #   "One often finishing second" (10) = BRIDESMAID
+    #
+    # The word "finishing" is buried in the middle of that phrase -- the head
+    # is "second" -- so BRIDESMAID is a synonym of "second", not of
+    # "finishing".  Likewise TARMAC ("finishing on the road"), SILVER
+    # ("fictional horse/reward for finishing second") and LOGGING_OFF
+    # ("finishing session on keyboard") all belong under their own heads.
     word_answers: dict[str, set[str]] = defaultdict(set)
     word_quality: dict[str, dict[str, int]] = defaultdict(dict)
+    weak = 0
     for definition, answers in groups.items():
         for word in _index_words(definition):
-            word_answers[word].update(answers)
             quality = _definition_quality(definition, word)
+            if _is_indexed_match(definition, word, len(answers)):
+                word_answers[word].update(answers)
+            else:
+                weak += 1
             if quality > word_quality[word].get(definition, 0):
                 word_quality[word][definition] = quality
 
-    # Index by the words inside each definition.
+    # Index by the words inside each definition.  The same gate applies: a
+    # definition is only reachable through a word that actually carries it.
     by_word: dict[str, list[str]] = defaultdict(list)
     for definition in multi:
         for word in _index_words(definition):
+            if not _is_indexed_match(definition, word, len(multi[definition])):
+                continue
             if definition not in by_word[word]:
                 by_word[word].append(definition)
 
@@ -263,7 +317,7 @@ def build(csv_path: Path = CSV_PATH, out_path: Path = OUT_PATH) -> dict:
     }
 
     payload = {
-        "version": 2,
+        "version": 3,
         "source": "jeggers/crosswords (ODbL-1.0)",
         "counts": {
             "rows_read": rows,
@@ -273,14 +327,17 @@ def build(csv_path: Path = CSV_PATH, out_path: Path = OUT_PATH) -> dict:
             "index_words": len(word_index),
             "word_answer_index": len(by_word_answers),
             "filler_definitions_dropped": filler,
+            "weak_word_pairs_dropped": weak,
         },
         # definition -> answers
         "definitions": multi,
         # word -> definitions, best first
         "byWord": word_index,
         # word -> letter count -> every published answer clued with a
-        # definition mentioning that word. This includes the short answers
-        # that only ever appeared against a longer phrase.
+        # definition that the word *heads*.  This includes the short answers
+        # that only ever appeared against a longer phrase, but excludes
+        # answers whose definition merely mentions the word somewhere in the
+        # middle (see _MIN_INDEX_QUALITY).
         "byWordAnswers": by_word_answers,
         # word -> definition -> match quality, so the UI can rank a real
         # definition above one that merely mentions the word.
@@ -309,8 +366,9 @@ def main() -> None:
     print(f"  distinct answers     : {counts['answers']:,}")
     print(f"  indexed words        : {counts['index_words']:,}")
     print(f"  filler defs dropped  : {counts['filler_definitions_dropped']:,}")
+    print(f"  weak word pairs      : {counts['weak_word_pairs_dropped']:,}")
     payload = json.loads(OUT_PATH.read_text(encoding="utf-8"))
-    for word in ("girl", "city", "woman", "fast", "small", "party"):
+    for word in ("girl", "city", "woman", "fast", "small", "party", "finishing"):
         defs = payload["byWord"].get(word, [])
         total = sum(len(payload["definitions"][d]) for d in defs[:20])
         lengths = payload["byWordAnswers"].get(word, {})

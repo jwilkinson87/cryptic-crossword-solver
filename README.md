@@ -183,12 +183,16 @@ apart:
   The source dataset's "definition" is really the setter's *underlined* span in
   the clue, which is often wordplay rather than a description — in "Alfred
   leaves one country for **another**" the underlined word is the fodder, not
-  the meaning. So each match is scored on how well the word expresses the
-  definition: the definition *is* the word (3), the word heads the phrase (2),
-  or the word merely appears somewhere inside it (1). Only scores of 2 and
-  above are shown, which is what keeps "citizen of **another** country" from
-  making "another" look like a synonym of ISRAELI. Each card also lists the
-  definitions its answers came from, so you can see why they are there.
+  the meaning. Two tests keep that noise out. First, the word has to *carry*
+  the definition: it must be the whole definition or head the phrase, so
+  "citizen of **another** country" does not make "another" look like a
+  synonym of ISRAELI, and "one often finishing **second**" files BRIDESMAID
+  under "second" rather than under "finishing". Second, the gloss has to be
+  convincing: a definition shared by several answers ("girl" → 246 names) is
+  a real category gloss and is always trusted, while a single-answer gloss is
+  only trusted when it is short enough that the word cannot be incidental.
+  Each card also lists the definitions its answers came from, so you can see
+  why they are there.
 - **Answers sharing a definition** — published crossword answers whose own
   definition matches the wording of your clue, grouped by definition and
   labelled with the parts of the enumeration they fit. This is usually where
