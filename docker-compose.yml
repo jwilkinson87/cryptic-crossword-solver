@@ -1,0 +1,26 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cryptic-crossword-explainer
+    container_name: cryptic-explainer
+    ports:
+      - "3000:3000"
+    volumes:
+      # Mount the scraped database directory read-write so SQLite can read the
+      # -wal / -shm sidecar files. The app itself only ever opens it readonly.
+      - ./data:/app/data
+    environment:
+      NODE_ENV: production
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1:3000/',r=>process.exit(r.statusCode<400?0:1)).on('error',()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3

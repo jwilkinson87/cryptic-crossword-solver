@@ -1,0 +1,21 @@
+# Keep the build context small and the image reproducible.
+.git
+.gitignore
+.DS_Store
+
+# Python pipeline — not needed at runtime.
+.venv
+__pycache__
+*.py[cod]
+pipeline
+requirements.txt
+
+# Scraped data is mounted as a volume, never baked into the image.
+data/
+
+# Node build artefacts.
+node_modules
+web/node_modules
+web/.next
+web/tsconfig.tsbuildinfo
+web/.env*
