@@ -33,12 +33,17 @@ type HintStageKind = "indicator" | "device" | "wordplay" | "definition";
 
 type HintStage = { kind: HintStageKind };
 
-/** What the hint button should say to move on to the next stage. */
-const NEXT_LABEL: Record<HintStageKind, string> = {
-  indicator: "What kind of wordplay?",
-  device: "Show the wordplay",
-  wordplay: "Show the definition",
-  definition: "All hints shown",
+/**
+ * What the hint button should say, given the stage it is about to reveal.
+ *
+ * The label must describe what clicking it will actually do, so each
+ * entry names its own stage rather than the one after it.
+ */
+const STAGE_LABEL: Record<HintStageKind, string> = {
+  indicator: "Highlight the indicator",
+  device: "What kind of wordplay?",
+  wordplay: "Show the wordplay",
+  definition: "Show the definition",
 };
 
 /** Ordinal names for the hint panels. */
@@ -300,7 +305,7 @@ export function PracticeCard({ clue }: { clue: ClueDetail }) {
               className="btn"
               onClick={() => setHint((h) => (h + 1) as HintLevel)}
             >
-              {NEXT_LABEL[stages[hint].kind]}
+              {STAGE_LABEL[stages[hint].kind]}
             </button>
           ) : (
             <span className="text-sm text-ink-500">All hints shown</span>
