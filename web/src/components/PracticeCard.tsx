@@ -111,12 +111,17 @@ export function PracticeCard({ clue }: { clue: ClueDetail }) {
     : null;
 
   /**
-   * The hints this clue can offer, in order. The indicator stage only
-   * appears when there is actually an indicator word in the clue to point
-   * at — which is the minority of clues, because most setters name the
-   * device only in their notes. There is nothing useful to say about an
-   * indicator that is not there, so we skip it rather than filling the
-   * space with a message about its absence.
+   * The hints this clue can offer, in order.
+   *
+   * Each stage is included only when there is something for it to point at.
+   * The indicator stage needs an indicator word actually written in the
+   * clue — which is the minority of clues, because most setters name the
+   * device only in their notes. The wordplay stage needs a marked-up span.
+   * The definition stage needs a definition, and most setters do not give
+   * one at all: they underline the definition only about 40% of the time.
+   *
+   * A stage with nothing to show is skipped rather than filled with a
+   * message about its absence, so every hint the user sees actually helps.
    */
   const stages = useMemo(() => {
     const list: HintStage[] = [];
@@ -124,10 +129,14 @@ export function PracticeCard({ clue }: { clue: ClueDetail }) {
       list.push({ kind: "indicator" });
     }
     list.push({ kind: "device" });
-    list.push({ kind: "wordplay" });
-    list.push({ kind: "definition" });
+    if (wordplayHighlights.length > 0) {
+      list.push({ kind: "wordplay" });
+    }
+    if (hasDefinition || definitionText) {
+      list.push({ kind: "definition" });
+    }
     return list;
-  }, [indicatorSpan]);
+  }, [indicatorSpan, wordplayHighlights.length, hasDefinition, definitionText]);
 
   const reached = stages.slice(0, hint);
 
