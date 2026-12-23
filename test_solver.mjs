@@ -29,6 +29,13 @@ if (fs.existsSync("data/indicators.json")) {
   ind = { devices: raw.devices };
 }
 
+// The abbreviation list, if it has been built.
+let abbr = null;
+if (fs.existsSync("data/abbreviations.json")) {
+  const raw = JSON.parse(fs.readFileSync("data/abbreviations.json", "utf8"));
+  abbr = { words: raw.words };
+}
+
 // Mirror what the web app feeds the solver: how often each word is used as a
 // published crossword answer.
 const db = new Database("data/clues.db", { readonly: true });
@@ -51,6 +58,7 @@ const tests = [
   { clue: "Girl in a red dress (7)", enum: "7" },
   { clue: "Very fast runner (8)", enum: "8" },
   { clue: "another bag eventually contains cattle feed (7)", enum: "7" },
+  { clue: "Doctor in the navy, briefly (3,4)", enum: "3,4" },
 ];
 
 for (const t of tests) {
@@ -62,6 +70,7 @@ for (const t of tests) {
     anagramIndex: idx,
     synonymIndex: syn,
     indicatorIndex: ind,
+    abbreviationIndex: abbr,
   });
   console.log("=".repeat(62));
   console.log(t.clue, "=>", t.enum);
@@ -125,6 +134,22 @@ for (const t of tests) {
             .slice(0, 4)
             .map((b) => `(${b.length}) ${b.answers.slice(0, 6).join(",")}`)
             .join(" "),
+      )
+      .join(" | ") || "(none)",
+  );
+  console.log(
+    "abbrev      :",
+    a.abbreviations
+      .slice(0, 6)
+      .map(
+        (x) =>
+          `${x.word} -> ${x.abbreviations
+            .map((ab) =>
+              ab.quality === "standard"
+                ? ab.abbreviation
+                : `${ab.abbreviation}(${ab.quality[0]})`,
+            )
+            .join(",")}`,
       )
       .join(" | ") || "(none)",
   );

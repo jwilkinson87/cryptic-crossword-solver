@@ -1,6 +1,7 @@
 import { getWordList } from "@/lib/wordlist";
 import { getSynonymIndex } from "@/lib/synonyms";
 import { getIndicatorIndex } from "@/lib/indicators";
+import { getAbbreviationIndex } from "@/lib/abbreviations";
 import { answerWordCounts } from "@/lib/db";
 import { SolverPanel } from "@/components/SolverPanel";
 
@@ -11,6 +12,7 @@ export default async function SolvePage() {
   const corpusCounts = answerWordCounts();
   const synonyms = getSynonymIndex();
   const indicators = getIndicatorIndex();
+  const abbreviations = getAbbreviationIndex();
 
   return (
     <div className="space-y-6">
@@ -44,6 +46,9 @@ export default async function SolvePage() {
         }
         synonymCount={synonyms?.counts.definitions ?? 0}
         indicatorIndex={indicators ? { devices: indicators.devices } : null}
+        abbreviationIndex={
+          abbreviations ? { words: abbreviations.words } : null
+        }
       />
     </div>
   );

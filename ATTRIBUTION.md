@@ -52,6 +52,26 @@ as a CSV that retains the definition column. It is licensed under the
 **Open Database License (ODbL) v1.0**, the same terms as the rest of the clue
 data, and is attributed here for the same reasons.
 
+## The abbreviation list
+
+`data/abbreviations.json` — the list behind the "Abbreviations" section on the
+`/solve` page — is derived from **Ross Beresford's abbreviation list**, a
+compilation posted to `rec.puzzles.crosswords` in 1992 and since maintained as
+`indicators.yml` in the
+[mhl/cryptic-crossword-indicators-and-abbreviations](https://github.com/mhl/cryptic-crossword-indicators-and-abbreviations)
+repository.
+
+The upstream repository carries no explicit licence, so the list is used here
+as the source of a private, locally-run project rather than as a redistributed
+work.
+
+The vocabulary is credited to Ross Beresford, who compiled the original list,
+and to the maintainers of the repository that has kept it current since. The
+list is reproduced here in a transformed form: the abbreviation→meaning pairs
+are inverted into clue word→abbreviations, proper-noun abbreviations that
+stand for a specific named thing are excluded, and abbreviations that are
+themselves ordinary words are additionally keyed by their own spelling.
+
 ## The parser code
 
 The HTML table-parsing logic in `pipeline/htmlparse.py` was adapted from the
@@ -60,8 +80,9 @@ is MIT licensed. The original copyright notice is retained above that
 function.
 
 The rest of the pipeline (`pipeline/analyze.py`, `pipeline/lessons.py`,
-`pipeline/scrape.py`, `pipeline/db.py`) and the entire web application are
-original work for this project and are MIT licensed.
+`pipeline/scrape.py`, `pipeline/db.py`, `pipeline/abbreviations.py`) and the
+entire web application are original work for this project and are MIT
+licensed.
 
 ## Fonts and styling
 

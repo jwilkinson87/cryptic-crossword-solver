@@ -46,6 +46,20 @@ interface Props {
       }
     >;
   } | null;
+  /** Recognised abbreviations: clue word -> the abbreviations for it. */
+  abbreviationIndex: {
+    words: Record<
+      string,
+      {
+        abbreviations: {
+          abbreviation: string;
+          meanings: string[];
+          quality: "standard" | "advanced" | "unsound";
+          uses: number;
+        }[];
+      }
+    >;
+  } | null;
 }
 
 const EXAMPLES = [
@@ -61,6 +75,7 @@ export function SolverPanel({
   synonymIndex,
   synonymCount,
   indicatorIndex,
+  abbreviationIndex,
 }: Props) {
   const [clue, setClue] = useState("");
   const [enumeration, setEnumeration] = useState("");
@@ -92,6 +107,7 @@ export function SolverPanel({
       anagramIndex,
       synonymIndex,
       indicatorIndex,
+      abbreviationIndex,
     });
   }, [
     clue,
@@ -101,6 +117,7 @@ export function SolverPanel({
     anagramIndex,
     synonymIndex,
     indicatorIndex,
+    abbreviationIndex,
   ]);
 
   return (
@@ -232,6 +249,7 @@ function Results({
     synonyms,
     synonymWords,
     indicatorHints,
+    abbreviations,
   } = analysis;
 
   const nothing =
@@ -241,7 +259,8 @@ function Results({
     wholeAnswers.length === 0 &&
     synonyms.length === 0 &&
     synonymWords.length === 0 &&
-    indicatorHints.length === 0;
+    indicatorHints.length === 0 &&
+    abbreviations.length === 0;
 
   return (
     <div className="space-y-5">
@@ -423,6 +442,60 @@ function Results({
             </div>
           )}
         </details>
+      )}
+
+      {abbreviations.length > 0 && (
+        <section className="card p-5">
+          <SectionHeading
+            title="Abbreviations"
+            hint="The recognised abbreviations a setter could use for each word in your clue."
+          />
+          <ul className="mt-3 space-y-3">
+            {abbreviations.map((a) => (
+              <li key={a.word}>
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <h3 className="font-serif text-base font-semibold">
+                    {a.word}
+                  </h3>
+                  <span className="text-xs text-ink-500">
+                    {a.abbreviations.length} abbreviation
+                    {a.abbreviations.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <ul className="mt-1.5 space-y-1">
+                  {a.abbreviations.map((ab) => (
+                    <li
+                      key={`${ab.abbreviation}-meanings`}
+                      className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"
+                    >
+                      <span
+                        className="chip font-mono"
+                        title={ab.meanings.join(", ")}
+                      >
+                        {ab.abbreviation}
+                      </span>
+                      <span className="text-xs text-ink-500">
+                        {ab.meanings.join(", ")}
+                      </span>
+                      {ab.quality !== "standard" && (
+                        <span
+                          className="chip text-[10px]"
+                          title={
+                            ab.quality === "advanced"
+                              ? "generally only found in advanced cryptic crosswords"
+                              : "regarded as unsound by some setters"
+                          }
+                        >
+                          {ab.quality}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {synonymWords.length > 0 && (

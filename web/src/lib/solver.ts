@@ -115,6 +115,26 @@ export type IndicatorHint = {
   uses: number;
 };
 
+/**
+ * A word from the clue that can be abbreviated, and the recognised
+ * abbreviations that could stand for it.
+ */
+export type AbbreviationHit = {
+  /** The clue word, as typed. */
+  word: string;
+  /** The abbreviations for it, best first. */
+  abbreviations: {
+    /** The abbreviation itself, e.g. "AB". */
+    abbreviation: string;
+    /** The meanings it covers, e.g. ["seaman", "tar", "salt"]. */
+    meanings: string[];
+    /** How the crossword community regards this abbreviation. */
+    quality: "standard" | "advanced" | "unsound";
+    /** How often it appears in our own corpus of clues. */
+    uses: number;
+  }[];
+};
+
 export type Analysis = {
   clue: string;
   enumeration: string;
@@ -132,6 +152,8 @@ export type Analysis = {
   synonymWords: SynonymWord[];
   /** Devices that words in the clue might be indicating. */
   indicatorHints: IndicatorHint[];
+  /** Words in the clue that have recognised crossword abbreviations. */
+  abbreviations: AbbreviationHit[];
 };
 
 /** Parse an enumeration such as "3-4,7" or "5,5" into groups. */
@@ -279,6 +301,23 @@ export type SolverInput = {
       }
     >;
   } | null;
+  /**
+   * Optional abbreviation list: clue word -> the recognised abbreviations
+   * that can stand for it.
+   */
+  abbreviationIndex?: {
+    words: Record<
+      string,
+      {
+        abbreviations: {
+          abbreviation: string;
+          meanings: string[];
+          quality: "standard" | "advanced" | "unsound";
+          uses: number;
+        }[];
+      }
+    >;
+  } | null;
 };
 
 const MAX_SUGGESTIONS = 25;
@@ -312,6 +351,28 @@ const SYNONYM_STOPWORDS = new Set([
   "two", "he", "she", "they", "we", "you", "his", "her", "their", "who",
   "what", "which", "that", "this", "these", "those", "be", "been", "being",
   "very", "more", "most", "such", "not", "no", "so", "than", "then", "there",
+]);
+
+/**
+ * Words that never make a useful abbreviation key on their own.
+ *
+ * The source list contains plenty of genuine two-letter abbreviations whose
+ * expansion is also an ordinary English word — IN ("at home"), ON ("about"),
+ * AS, IS, BE, BY, DO, NO, SO, UP, US. Those are real crossword vocabulary,
+ * but the words themselves are grammatical filler: they turn up in nearly
+ * every clue, so listing them would bury the entries that actually help
+ * ("sailor" -> RN, "doctor" -> DR, MD). The synonyms section drops the same
+ * kind of word for the same reason.
+ */
+const ABBREVIATION_STOPWORDS = new Set([
+  "a", "an", "the", "of", "in", "on", "at", "to", "for", "and", "or",
+  "by", "with", "from", "as", "is", "it", "its", "be", "been", "being",
+  "am", "are", "was", "were", "we", "us", "you", "he", "she", "they",
+  "i", "me", "my", "him", "his", "her", "their", "them", "our", "your",
+  "this", "that", "these", "those", "there", "here", "if", "so", "no",
+  "not", "but", "out", "up", "down", "over", "into", "than", "then",
+  "some", "any", "one", "two", "do", "does", "done", "has", "have",
+  "had", "will", "would", "can", "could", "may", "might", "must",
 ]);
 
 /**
@@ -676,6 +737,55 @@ export function findIndicatorHints(
   );
 }
 
+/**
+ * Find the words in the clue that have recognised crossword abbreviations.
+ *
+ * A setter cannot abbreviate a word to its initial letter at will: the
+ * abbreviation has to be one the crossword recognises. "Sailor" can be AB
+ * (able seaman), RN (Royal Navy) or OS (old salt); "Doctor" can be DR, MB,
+ * MD or MO. Knowing which of those the dictionary would accept is what
+ * turns a plausible guess into a real answer.
+ *
+ * We look up each clue word in the index, which is keyed by the clue word
+ * rather than by the abbreviation, because that is the direction a solver
+ * works in.
+ *
+ * Words that appear more than once in the clue are only reported once.
+ */
+export function findAbbreviations(
+  body: string,
+  index: SolverInput["abbreviationIndex"]
+): AbbreviationHit[] {
+  if (!index || !index.words) return [];
+
+  const words = body
+    .split(/[^A-Za-z]+/)
+    .filter(Boolean)
+    .map((w) => w.toLowerCase());
+
+  // Keep the first occurrence of each word, in the order they appear.
+  // Grammatical filler is dropped: it is nearly always in a clue, and the
+  // abbreviations that happen to share its spelling are not what a solver
+  // is looking for.
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+  for (const word of words) {
+    if (seen.has(word)) continue;
+    seen.add(word);
+    if (ABBREVIATION_STOPWORDS.has(word)) continue;
+    ordered.push(word);
+  }
+
+  const hits: AbbreviationHit[] = [];
+  for (const word of ordered) {
+    const entry = index.words[word];
+    if (!entry?.abbreviations?.length) continue;
+    hits.push({ word, abbreviations: entry.abbreviations });
+  }
+
+  return hits;
+}
+
 /** Run the analysis. */
 export function analyse(input: SolverInput): Analysis {
   const { clue, enumeration, byLength } = input;
@@ -828,5 +938,6 @@ export function analyse(input: SolverInput): Analysis {
     synonyms: findSynonyms(body, groups, input.synonymIndex ?? null),
     synonymWords: findSynonymWords(body, groups, input.synonymIndex ?? null),
     indicatorHints: findIndicatorHints(body, input.indicatorIndex ?? null),
+    abbreviations: findAbbreviations(body, input.abbreviationIndex ?? null),
   };
 }
